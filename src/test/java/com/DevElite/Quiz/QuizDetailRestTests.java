@@ -1,0 +1,116 @@
+package com.DevElite.Quiz;
+
+import com.DevElite.Quiz.domain.AnswerOption;
+import com.DevElite.Quiz.domain.AnswerOptionRepository;
+import com.DevElite.Quiz.domain.Question;
+import com.DevElite.Quiz.domain.QuestionRepository;
+import com.DevElite.Quiz.domain.Quiz;
+import com.DevElite.Quiz.domain.QuizRepository;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.web.servlet.MockMvc;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import org.springframework.transaction.annotation.Transactional;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Transactional
+class QuizDetailRestTests {
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private QuizRepository quizRepository;
+
+    @Autowired
+    private QuestionRepository questionRepository;
+
+    @Autowired
+    private AnswerOptionRepository answerOptionRepository;
+
+    @Test
+    void publishedQuizDetailsAreReturned() throws Exception {
+        Quiz quiz = quizRepository.save(
+                new Quiz("REST Detail Test", "Test description", "TEST101", true));
+
+        mockMvc.perform(get("/api/quizzes/" + quiz.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(quiz.getId().intValue()))
+                .andExpect(jsonPath("$.name").value("REST Detail Test"))
+                .andExpect(jsonPath("$.description").value("Test description"))
+                .andExpect(jsonPath("$.courseCode").value("TEST101"))
+                .andExpect(jsonPath("$.createdAt").exists());
+    }
+
+    @Test
+    void unpublishedQuizReturnsNotFound() throws Exception {
+        Quiz quiz = quizRepository.save(
+                new Quiz("Unpublished Test", "Draft quiz", "TEST102", false));
+
+        mockMvc.perform(get("/api/quizzes/" + quiz.getId()))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void nonexistentQuizReturnsNotFound() throws Exception {
+        mockMvc.perform(get("/api/quizzes/999999999"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void questionsAreOrderedAndCorrectAnswersAreNotExposed() throws Exception {
+
+        Quiz quiz = quizRepository.save(
+                new Quiz("Question Order Test", "Difficulty test", "TEST103", true));
+
+        Question hard = questionRepository.save(
+                new Question("Hard question", "Hard", quiz));
+
+        Question easy = questionRepository.save(
+                new Question("Easy question", "Easy", quiz));
+
+        Question normal = questionRepository.save(
+                new Question("Normal question", "Normal", quiz));
+
+        answerOptionRepository.save(
+                new AnswerOption("Correct option", true, easy));
+
+        answerOptionRepository.save(
+                new AnswerOption("Incorrect option", false, easy));
+
+        mockMvc.perform(get("/api/quizzes/" + quiz.getId() + "/questions"))
+                .andExpect(status().isOk())
+
+                // Verify difficulty ordering.
+                .andExpect(jsonPath("$[0].questionText").value("Easy question"))
+                .andExpect(jsonPath("$[1].questionText").value("Normal question"))
+                .andExpect(jsonPath("$[2].questionText").value("Hard question"))
+
+                // Verify answer options are included.
+                .andExpect(jsonPath("$[0].answerOptions").isArray())
+                .andExpect(jsonPath("$[0].answerOptions.length()").value(2))
+                .andExpect(jsonPath("$[0].answerOptions[0].optionText")
+                        .value("Correct option"))
+
+
+                .andExpect(content().string(
+                        not(containsString("isCorrect"))));
+    }
+
+    @Test
+    void unpublishedQuizQuestionsReturnNotFound() throws Exception {
+        Quiz quiz = quizRepository.save(
+                new Quiz("Draft Questions Test", "Draft", "TEST104", false));
+
+        mockMvc.perform(get("/api/quizzes/" + quiz.getId() + "/questions"))
+                .andExpect(status().isNotFound());
+    }
+}

@@ -1,4 +1,5 @@
-/** Category as returned inside quiz JSON (backend Category entity, quizzes list is @JsonIgnore'd). */
+
+/** Category as returned inside quiz JSON. */
 export interface Category {
   id: number;
   name: string;
@@ -17,3 +18,22 @@ export interface Quiz {
   category?: Category | null;
 }
 
+export interface QuizDetail {
+  id: number;
+  name: string;
+  description: string;
+  courseCode: string;
+  createdAt: string;
+}
+
+export interface AnswerOption {
+  id: number;
+  optionText: string;
+}
+
+export interface QuizQuestion {
+  id: number;
+  questionText: string;
+  difficulty: string;
+  answerOptions: AnswerOption[];
+}

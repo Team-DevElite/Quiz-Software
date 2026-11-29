@@ -5,6 +5,7 @@ import { CategoryListPage } from './pages/CategoryListPage.tsx';
 import { CategoryQuizListPage } from './pages/CategoryQuizListPage.tsx';
 import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import './App.css';
+import { QuizDetailPage } from './pages/QuizDetailPage.tsx';
 
 /**
  * Student dashboard routes. Add new pages as <Route>s inside the Layout route
@@ -19,6 +20,7 @@ export function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<QuizListPage />} />
+          <Route path="quizzes/:id" element={<QuizDetailPage />} />
           <Route path="categories" element={<CategoryListPage />} />
           <Route path="categories/:id/quizzes" element={<CategoryQuizListPage />} />
           <Route path="*" element={<NotFoundPage />} />
