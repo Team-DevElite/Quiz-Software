@@ -44,3 +44,36 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
 
   return (await response.json()) as T;
 }
+
+
+
+export async function postJson<T, B>(
+  path: string,
+  body: B,
+): Promise<T> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${BACKEND_URL}${path}`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(
+      `Could not reach the Quizzer backend at ${BACKEND_URL}. Make sure it is running.`,
+    );
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      `Server returned HTTP ${response.status} (${response.statusText || 'Error'})`,
+      response.status,
+    );
+  }
+
+  return (await response.json()) as T;
+}

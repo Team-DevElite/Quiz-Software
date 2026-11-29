@@ -1,10 +1,12 @@
 
+import { useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useMutation } from '@tanstack/react-query';
 import {
   getQuizById,
   getQuizQuestions,
 } from '../services/quizService.ts';
+import { submitAnswer } from '../services/answerService.ts';
 import {
   ErrorState,
   LoadingState,
@@ -14,6 +16,23 @@ export function QuizDetailPage() {
   const { id } = useParams<{ id: string }>();
   const quizId = Number(id);
   const validId = Number.isInteger(quizId) && quizId > 0;
+  const [selectedAnswers, setSelectedAnswers] =
+  useState<Record<number, number>>({});
+  const [submissionResults, setSubmissionResults] =
+  useState<Record<number, boolean>>({});
+  const answerMutation = useMutation({
+  mutationFn: (variables: {
+    questionId: number;
+    answerOptionId: number;
+  }) => submitAnswer(variables.answerOptionId),
+
+  onSuccess: (response) => {
+    setSubmissionResults((current) => ({
+      ...current,
+      [response.questionId]: response.isCorrect,
+    }));
+  },
+});
 
   const quizQuery = useQuery({
     queryKey: ['quiz', quizId],
@@ -109,13 +128,74 @@ export function QuizDetailPage() {
             </p>
 
             <ul>
-              {question.answerOptions.map((option) => (
-                <li key={option.id}>
-                  {option.optionText}
-                </li>
-              ))}
-            </ul>
-          </article>
+  {question.answerOptions.map((option) => (
+    <li key={option.id}>
+      <label>
+        <input
+          type="radio"
+          name={`question-${question.id}`}
+          value={option.id}
+          checked={selectedAnswers[question.id] === option.id}
+          onChange={() =>
+            setSelectedAnswers((current) => ({
+              ...current,
+              [question.id]: option.id,
+            }))
+          }
+        />
+        {' '}
+        {option.optionText}
+      </label>
+    </li>
+  ))}
+
+</ul>
+
+<button
+  type="button"
+  className="btn-primary"
+  disabled={
+    selectedAnswers[question.id] === undefined ||
+    Object.prototype.hasOwnProperty.call(
+      submissionResults,
+      question.id
+    ) ||
+    answerMutation.isPending
+  }
+  onClick={() => {
+    const answerOptionId = selectedAnswers[question.id];
+
+    if (answerOptionId !== undefined) {
+      answerMutation.mutate({
+        questionId: question.id,
+        answerOptionId,
+      });
+    }
+  }}
+>
+  Submit Answer
+</button>
+
+{Object.prototype.hasOwnProperty.call(
+  submissionResults,
+  question.id
+) && (
+  <p role="status">
+    {submissionResults[question.id]
+      ? 'Correct answer!'
+      : 'Incorrect answer.'}
+  </p>
+)}
+
+{answerMutation.isError &&
+  answerMutation.variables?.questionId === question.id && (
+    <p role="alert">
+      {answerMutation.error.message}
+    </p>
+  )}
+
+</article>
+
         ))}
       </section>
     </section>
