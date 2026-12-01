@@ -1,4 +1,11 @@
-import type { Quiz, QuizDetail, QuizQuestion } from '../types.ts';
+
+import type {
+  Quiz,
+  QuizDetail,
+  QuizQuestion,
+  QuestionResult
+} from '../types.ts';
+
 import { getJson } from './api.ts';
 
 /** GET /api/quizzes: published quizzes only. */
@@ -28,4 +35,12 @@ export function getQuizQuestions(
   signal?: AbortSignal,
 ): Promise<QuizQuestion[]> {
   return getJson<QuizQuestion[]>(`/api/quizzes/${id}/questions`, signal);
+}
+
+/** GET /api/quizzes/{id}/results: aggregated results for every question. */
+export function getQuizResults(
+  id: number,
+  signal?: AbortSignal,
+): Promise<QuestionResult[]> {
+  return getJson<QuestionResult[]>(`/api/quizzes/${id}/results`, signal);
 }

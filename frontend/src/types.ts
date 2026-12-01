@@ -37,3 +37,13 @@ export interface QuizQuestion {
   difficulty: string;
   answerOptions: AnswerOption[];
 }
+
+/** Aggregated submission statistics for one quiz question. */
+export interface QuestionResult {
+  questionId: number;
+  questionText: string;
+  questionDifficulty: string;
+  totalAnswers: number;
+  correctAnswers: number;
+  wrongAnswers: number;
+}

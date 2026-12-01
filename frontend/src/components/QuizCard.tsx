@@ -1,4 +1,6 @@
+
 import type { Quiz } from '../types.ts';
+import { Link } from 'react-router-dom';
 
 interface QuizCardProps {
   quiz: Quiz;
@@ -21,6 +23,7 @@ export function QuizCard({ quiz, onTakeQuiz }: QuizCardProps) {
       <div className="quiz-card-header">
         <div className="quiz-card-badges">
           <span className="course-badge">{course}</span>
+
           {quiz.category ? (
             <span
               className="category-badge"
@@ -32,6 +35,7 @@ export function QuizCard({ quiz, onTakeQuiz }: QuizCardProps) {
             <span className="category-badge uncategorized">Uncategorized</span>
           )}
         </div>
+
         <span className="status-badge published">Published</span>
       </div>
 
@@ -44,18 +48,24 @@ export function QuizCard({ quiz, onTakeQuiz }: QuizCardProps) {
             Added on {quiz.createdAt}
           </span>
         )}
-        <button
-          type="button"
-          className="btn-take-quiz"
-          onClick={handleTakeQuiz}
-          aria-label={`Take quiz ${quiz.name}`}
-        >
-          Take Quiz &rarr;
-        </button>
+
+        <div className="quiz-card-actions">
+          <Link to={`/quizzes/${quiz.id}/results`} className="btn-results">
+            Results
+          </Link>
+
+          <button
+            type="button"
+            className="btn-take-quiz"
+            onClick={handleTakeQuiz}
+            aria-label={`Take quiz ${quiz.name}`}
+          >
+            Take Quiz &rarr;
+          </button>
+        </div>
       </div>
     </article>
   );
 }
 
 export default QuizCard;
-
