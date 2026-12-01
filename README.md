@@ -14,7 +14,7 @@ Quizzer is an educational quiz platform developed by **Team DevElite** for cours
 - Manage questions belonging to a quiz (view, add, and cascade delete).
 - Manage answer options for questions (view, add, edit, and delete).
 - Student Dashboard (React + TypeScript + Vite) displaying active, published quizzes with live search and filter, plus category browsing (`/categories` and `/categories/:id/quizzes`).
-- Student quiz detail page (`/quizzes/:id`) with questions ordered Easy → Normal → Hard, radio-button answer selection, per-question submission, and immediate correct/incorrect feedback. Take Quiz buttons on both the main quiz list and category quiz list navigate to this page.
+- Student quiz detail page (`/quizzes/:id`) with questions ordered Easy → Normal → Hard, full-row answer selection, per-question submission, and immediate feedback that locks the question, colors the chosen option and reveals the correct one. A sticky progress bar tracks answered/correct questions, and a score summary links to the results page once every question is answered. Submitted answers are saved in the browser's `localStorage` per quiz, so a refresh keeps answered questions locked; "Start over" or "Retake quiz" clears them (a retake submits new answers, which count toward the aggregate results). The header shows course and category badges, question count and a formatted date; the back link returns to the list the quiz was opened from (main or category). Quiz titles and Take Quiz buttons on both the main quiz list and category quiz list link to this page.
 - Eight REST endpoints for published quizzes, questions, categories, and answer submission, with CORS enabled (`@CrossOrigin(origins = "*")`), validated answer requests, and applicable 400/403/404 responses. Missing and unpublished quiz details/questions return 404; submitting an answer to an unpublished quiz returns 403.
 - Quiz results page (`/quizzes/:id/results`) with total questions/submissions, per-question correct/wrong counts, and correct percentages (0% for unanswered questions). Results links are available on quiz cards in both quiz lists.
 - SpringDoc OpenAPI documentation and Swagger UI with endpoint summaries, explicit array schemas, and a shared schema describing Spring Boot error responses.
@@ -176,7 +176,7 @@ The frontend will be available at [http://localhost:5173/](http://localhost:5173
 | Frontend route | Page |
 |---|---|
 | `/` | Published quizzes with search; Take Quiz opens the quiz detail page |
-| `/quizzes/:id` | Quiz metadata, ordered questions/options, answer submission and correctness feedback |
+| `/quizzes/:id` | Quiz metadata, ordered questions/options, answer submission with correct-answer reveal, progress bar and score summary |
 | `/quizzes/:id/results` | Aggregate quiz and per-question submission statistics |
 | `/categories` | Categories with links to their quiz lists |
 | `/categories/:id/quizzes` | Category details and published quizzes; Take Quiz opens the selected quiz’s detail page at `/quizzes/:id` |
@@ -222,10 +222,10 @@ The REST API documentation is available through Swagger UI.
 | Method | Path | Behavior and responses |
 |---|---|---|
 | GET | `/api/quizzes` | 200: array of published quizzes; `[]` when none are published |
-| GET | `/api/quizzes/{id}` | 200: quiz ID, name, description, course code and creation date; 400: invalid ID; 404: missing or unpublished quiz |
+| GET | `/api/quizzes/{id}` | 200: quiz ID, name, description, course code, creation date and `category` (`{id, name, description}` or null); 400: invalid ID; 404: missing or unpublished quiz |
 | GET | `/api/quizzes/{id}/questions` | 200: array of questions ordered Easy → Normal → Hard (other values last), with option IDs/text and no correctness flags; 400: invalid ID; 404: missing or unpublished quiz |
 | GET | `/api/quizzes/{id}/results` | 200: array of per-question total/correct/wrong answer counts, including zeros for unanswered questions; 400: invalid ID; 404: missing or unpublished quiz |
-| POST | `/api/answers` | Accept `{"answerOptionId": 1}`; 201: saved answer ID, option ID, question ID and `isCorrect`; 400: missing/malformed body or missing/null/invalid option ID; 403: unpublished quiz; 404: missing option |
+| POST | `/api/answers` | Accept `{"answerOptionId": 1}`; 201: saved answer ID, option ID, question ID, `isCorrect` and `correctAnswerOptionId` (null if no option is marked correct); 400: missing/malformed body or missing/null/invalid option ID; 403: unpublished quiz; 404: missing option |
 | GET | `/api/categories` | 200: array of categories (`id`, `name`, `description`); `[]` when none exist |
 | GET | `/api/categories/{id}` | 200: category object; 400: invalid ID; 404: missing category |
 | GET | `/api/categories/{id}/quizzes` | 200: array of published quizzes in the category, including `[]` when none; 400: invalid ID; 404: missing category |

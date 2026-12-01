@@ -1,13 +1,15 @@
 import { useState, useMemo } from 'react';
 import type { Quiz } from '../types.ts';
+import type { BackLinkState } from '../utils/backLink.ts';
 import { QuizCard } from './QuizCard.tsx';
 
 interface QuizListProps {
   quizzes: Quiz[];
-  onTakeQuiz?: (quiz: Quiz) => void;
+  /** Where the quiz page's back link should return to (defaults to the main list). */
+  backLink?: BackLinkState;
 }
 
-export function QuizList({ quizzes, onTakeQuiz }: QuizListProps) {
+export function QuizList({ quizzes, backLink }: QuizListProps) {
   const [searchTerm, setSearchTerm] = useState('');
 
   const filteredQuizzes = useMemo(() => {
@@ -66,7 +68,7 @@ export function QuizList({ quizzes, onTakeQuiz }: QuizListProps) {
       ) : (
         <div className="quiz-grid">
           {filteredQuizzes.map((quiz) => (
-            <QuizCard key={quiz.id} quiz={quiz} onTakeQuiz={onTakeQuiz} />
+            <QuizCard key={quiz.id} quiz={quiz} backLink={backLink} />
           ))}
         </div>
       )}

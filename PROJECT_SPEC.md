@@ -16,7 +16,7 @@ Quizzer is an educational quiz management and delivery platform built for univer
 
 **Implementation status:** Category entity/repository persistence and the nullable `Quiz.category` mapping are implemented. `GET /api/categories`, `GET /api/categories/{id}`, and `GET /api/categories/{id}/quizzes` are implemented, along with the student `/categories` and `/categories/:id/quizzes` pages (`CategoryListPage`, `CategoryQuizListPage`). `CategoryService`, teacher category creation (`GET/POST /categories/add`), teacher category list (`GET /categories`), and safe category deletion (`GET /categories/delete/{id}` detaching assigned quizzes before deletion) are implemented. Creation requires a nonblank name; name and description are limited to 255 characters. Demo categories are seeded independently when no categories exist. Teacher Quizzes/Categories navigation and optional category assignment in quiz add/edit forms are implemented, including reassignment, clearing, and invalid-selection errors. Quiz lists display category names, and newly seeded quizzes are linked to their matching categories without modifying existing quizzes.
 
-**Quiz answering and results:** `Answer` persistence, `POST /api/answers`, published quiz details/questions, and `GET /api/quizzes/{id}/results` are implemented. The student quiz detail page submits answers with immediate correctness feedback. `/quizzes/:id/results` displays aggregate counts, includes unanswered questions, and guards percentages against zero submissions. Quiz cards expose Results links, and Take Quiz navigates from both the main and category lists. Swagger documents the results array and applicable 400/404 error bodies. Counts aggregate all submissions rather than individual student attempts.
+**Quiz answering and results:** `Answer` persistence, `POST /api/answers`, published quiz details/questions, and `GET /api/quizzes/{id}/results` are implemented. The student quiz detail page submits answers with immediate correctness feedback, reveals the correct option after each submission, tracks progress, and shows a score summary when every question is answered. `/quizzes/:id/results` displays aggregate counts, includes unanswered questions, and guards percentages against zero submissions. Quiz cards expose Results links, and Take Quiz navigates from both the main and category lists. Swagger documents the results array and applicable 400/404 error bodies. Counts aggregate all submissions rather than individual student attempts.
 
 ```mermaid
 erDiagram
@@ -142,7 +142,7 @@ All REST endpoints follow consistent conventions:
 | HTTP Verb | Path | Status Codes | Description |
 |---|---|---|---|
 | **GET** | `/api/quizzes` | `200 OK` | Returns only quizzes where `isPublished == true`, including their `category`. |
-| **GET** | `/api/quizzes/{id}` | `200 OK`, `404 Not Found` | Returns a single quiz by ID (Exercise 10). Returns `404` if the quiz ID does not exist. |
+| **GET** | `/api/quizzes/{id}` | `200 OK`, `404 Not Found` | Returns a single quiz by ID (Exercise 10), including its `category` (`{id, name, description}` or `null`). Returns `404` if the quiz ID does not exist. |
 | **GET** | `/api/quizzes/{id}/questions` | `200 OK`, `404 Not Found` | Returns the quiz's questions with nested `answerOptions`, ordered `Easy` → `Normal` → `Hard` (Exercise 11). Returns `404` if the quiz ID does not exist. |
 | **GET** | `/api/quizzes/{id}/results` | `200 OK`, `404 Not Found` | Returns per-question aggregated answer results (`QuestionResultDto[]`, including questions with 0 answers) (Exercise 13). Returns `404` if the quiz ID does not exist. |
 | **POST** | `/api/answers` | `201 Created`, `400 Bad Request`, `404 Not Found` | Submits an answer for an answer option (`CreateAnswerDto`: `{ "answerOptionId": 1 }`) and persists it (Exercise 12). Error cases: null/missing `answerOptionId` (`400`), nonexistent `answerOptionId` (`404`), parent quiz not published (`400`/`403`). |
@@ -183,7 +183,8 @@ All REST endpoints follow consistent conventions:
   "id": 42,
   "answerOptionId": 1,
   "questionId": 1,
-  "isCorrect": true
+  "isCorrect": true,
+  "correctAnswerOptionId": 1   // null if no option is marked correct
 }
 ```
 
