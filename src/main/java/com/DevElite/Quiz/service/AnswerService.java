@@ -53,11 +53,24 @@ public class AnswerService {
 
         Answer savedAnswer = answerRepository.save(answer);
 
+        Long questionId = answerOption.getQuestion().getId();
+
+        // Reveal the correct option after submission so students can learn from mistakes.
+        // Looked up via the repository so options saved in the same transaction are found.
+        Long correctAnswerOptionId = answerOptionRepository
+                .findByQuestionId(questionId)
+                .stream()
+                .filter(option -> Boolean.TRUE.equals(option.getIsCorrect()))
+                .map(AnswerOption::getId)
+                .findFirst()
+                .orElse(null);
+
         return new AnswerResponseDto(
                 savedAnswer.getId(),
                 answerOption.getId(),
-                answerOption.getQuestion().getId(),
-                Boolean.TRUE.equals(answerOption.getIsCorrect())
+                questionId,
+                Boolean.TRUE.equals(answerOption.getIsCorrect()),
+                correctAnswerOptionId
         );
     }
 }

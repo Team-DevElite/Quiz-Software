@@ -68,7 +68,7 @@ public class QuizRestController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Get a published quiz by ID",
-            description = "Returns the published quiz's ID, name, description, course code and creation date. "
+            description = "Returns the published quiz's ID, name, description, course code, creation date and category (null when uncategorized). "
                     + "Missing and unpublished quizzes both return 404.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Published quiz retrieved successfully",
@@ -89,7 +89,12 @@ public class QuizRestController {
                 quiz.getName(),
                 quiz.getDescription(),
                 quiz.getCourseCode(),
-                quiz.getCreatedAt()
+                quiz.getCreatedAt(),
+                // Uncategorized quizzes expose a null category.
+                quiz.getCategory() == null ? null : new QuizDto.CategorySummaryDto(
+                        quiz.getCategory().getId(),
+                        quiz.getCategory().getName(),
+                        quiz.getCategory().getDescription())
         );
     }
 

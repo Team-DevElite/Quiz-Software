@@ -37,7 +37,7 @@ public class AnswerRestController {
     @PostMapping
     @Operation(summary = "Submit an answer",
             description = "Saves an answer using the required answerOptionId for a published quiz. "
-                    + "Returns the saved answer ID, answer option ID, question ID and whether the answer is correct.")
+                    + "Returns the saved answer ID, answer option ID, question ID, whether the answer is correct, and the ID of the correct option (null if none is marked correct).")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Answer saved successfully with correctness feedback",
                 content = @Content(mediaType = "application/json",

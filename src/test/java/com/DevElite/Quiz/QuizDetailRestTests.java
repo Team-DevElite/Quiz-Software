@@ -1,6 +1,8 @@
 package com.DevElite.Quiz;
 
 import com.DevElite.Quiz.domain.AnswerOption;
+import com.DevElite.Quiz.domain.Category;
+import com.DevElite.Quiz.domain.CategoryRepository;
 import com.DevElite.Quiz.domain.AnswerOptionRepository;
 import com.DevElite.Quiz.domain.Question;
 import com.DevElite.Quiz.domain.QuestionRepository;
@@ -8,6 +10,7 @@ import com.DevElite.Quiz.domain.Quiz;
 import com.DevElite.Quiz.domain.QuizRepository;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -36,6 +39,9 @@ class QuizDetailRestTests {
     @Autowired
     private AnswerOptionRepository answerOptionRepository;
 
+    @Autowired
+    private CategoryRepository categoryRepository;
+
     @Test
     void publishedQuizDetailsAreReturned() throws Exception {
         Quiz quiz = quizRepository.save(
@@ -47,7 +53,22 @@ class QuizDetailRestTests {
                 .andExpect(jsonPath("$.name").value("REST Detail Test"))
                 .andExpect(jsonPath("$.description").value("Test description"))
                 .andExpect(jsonPath("$.courseCode").value("TEST101"))
-                .andExpect(jsonPath("$.createdAt").exists());
+                .andExpect(jsonPath("$.createdAt").exists())
+                .andExpect(jsonPath("$.category").value(nullValue()));
+    }
+
+    @Test
+    void publishedQuizDetailsIncludeCategory() throws Exception {
+        Category category = categoryRepository.save(new Category("Detail Category", "Category description"));
+        Quiz quiz = new Quiz("Categorized Detail Test", "Test description", "TEST104", true);
+        quiz.setCategory(category);
+        quiz = quizRepository.save(quiz);
+
+        mockMvc.perform(get("/api/quizzes/" + quiz.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.category.id").value(category.getId().intValue()))
+                .andExpect(jsonPath("$.category.name").value("Detail Category"))
+                .andExpect(jsonPath("$.category.description").value("Category description"));
     }
 
     @Test

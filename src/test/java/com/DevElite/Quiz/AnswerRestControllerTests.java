@@ -69,7 +69,9 @@ class AnswerRestControllerTests {
                         .value(option.getId().intValue()))
                 .andExpect(jsonPath("$.questionId")
                         .value(option.getQuestion().getId().intValue()))
-                .andExpect(jsonPath("$.isCorrect").value(true));
+                .andExpect(jsonPath("$.isCorrect").value(true))
+                .andExpect(jsonPath("$.correctAnswerOptionId")
+                        .value(option.getId().intValue()));
 
         assertEquals(1L, answerRepository.count());
     }
@@ -86,6 +88,34 @@ class AnswerRestControllerTests {
                 .andExpect(jsonPath("$.isCorrect").value(false));
 
         assertEquals(1L, answerRepository.count());
+    }
+
+    @Test
+    void incorrectAnswerRevealsCorrectOption() throws Exception {
+
+        AnswerOption wrong = createAnswerOption(true, false);
+        AnswerOption right = answerOptionRepository.save(
+                new AnswerOption("Right answer", true, wrong.getQuestion()));
+
+        mockMvc.perform(post("/api/answers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"answerOptionId\":" + wrong.getId() + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.isCorrect").value(false))
+                .andExpect(jsonPath("$.correctAnswerOptionId")
+                        .value(right.getId().intValue()));
+    }
+
+    @Test
+    void correctAnswerOptionIdIsNullWhenNoOptionIsCorrect() throws Exception {
+
+        AnswerOption option = createAnswerOption(true, false);
+
+        mockMvc.perform(post("/api/answers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"answerOptionId\":" + option.getId() + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.correctAnswerOptionId").isEmpty());
     }
 
     @Test
