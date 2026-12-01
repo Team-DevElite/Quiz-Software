@@ -181,6 +181,10 @@ Category creation: `GET /categories/add` displays the form; `POST /categories/ad
 
 ## REST API
 
+The REST API documentation is available through Swagger UI.
+
+[Swagger API Documentation](https://quiz-software-soft-dev-proj.2.rahtiapp.fi/swagger-ui/index.html)
+
 | Method | Path | Behavior |
 |---|---|---|
 | GET | `/api/quizzes` | Return only published quizzes (CORS enabled: `@CrossOrigin(origins = "*")`) |
