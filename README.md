@@ -14,13 +14,13 @@ Quizzer is an educational quiz platform developed by **Team DevElite** for cours
 - Manage questions belonging to a quiz (view, add, and cascade delete).
 - Manage answer options for questions (view, add, edit, and delete).
 - Student Dashboard (React + TypeScript + Vite) displaying active, published quizzes with live search and filter, plus category browsing (`/categories` and `/categories/:id/quizzes`).
-- Student quiz detail page (`/quizzes/:id`) with questions ordered Easy → Normal → Hard, radio-button answer selection, per-question submission, and immediate correct/incorrect feedback. The main quiz list’s Take Quiz button opens this page.
+- Student quiz detail page (`/quizzes/:id`) with questions ordered Easy → Normal → Hard, radio-button answer selection, per-question submission, and immediate correct/incorrect feedback. Take Quiz buttons on both the main quiz list and category quiz list navigate to this page.
 - Seven REST endpoints for published quizzes, questions, categories, and answer submission, with CORS enabled (`@CrossOrigin(origins = "*")`), validated answer requests, and applicable 400/403/404 responses. Missing and unpublished quiz details/questions return 404; submitting an answer to an unpublished quiz returns 403.
 - SpringDoc OpenAPI documentation and Swagger UI with endpoint summaries, explicit array schemas, and a shared schema describing Spring Boot error responses.
 - Automatic database seeder (`CommandLineRunner`) populating realistic demo quizzes (Scrum Framework, Java Fundamentals, DevOps draft) if the repository is empty on startup.
 - Persist categories, quizzes, questions, answer options, and submitted answers with Spring Data JPA. Deleting a quiz cascades through questions and options to submitted answers.
 
-Quiz results aggregation and a results page are not implemented. On the category quiz list, Take Quiz still shows a placeholder alert; open a quiz from the main quiz list or visit `/quizzes/:id` directly to answer it.
+Quiz results aggregation and a results page are not implemented.
 
 ## Tech stack and structure
 
@@ -177,7 +177,7 @@ The frontend will be available at [http://localhost:5173/](http://localhost:5173
 | `/` | Published quizzes with search; Take Quiz opens the quiz detail page |
 | `/quizzes/:id` | Quiz metadata, ordered questions/options, answer submission and correctness feedback |
 | `/categories` | Categories with links to their quiz lists |
-| `/categories/:id/quizzes` | Category details and published quizzes; Take Quiz currently uses a placeholder alert |
+| `/categories/:id/quizzes` | Category details and published quizzes; Take Quiz opens the selected quiz’s detail page at `/quizzes/:id` |
 | `*` | Not-found page for unmatched routes |
 
 There is no `/quizzes/:id/results` route. Because the dashboard uses client-side routing, a static host must rewrite unknown paths to `/index.html` (on Render: rewrite `/*` → `/index.html`).
