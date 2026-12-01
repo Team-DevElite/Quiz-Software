@@ -1,11 +1,13 @@
 
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ErrorState, LoadingState } from '../components/PageStates.tsx';
 import { getQuizById, getQuizResults } from '../services/quizService.ts';
+import { readBackLink } from '../utils/backLink.ts';
 
 export function QuizResultsPage() {
   const { id } = useParams<{ id: string }>();
+  const backLink = readBackLink(useLocation().state);
   const quizId = Number(id);
   const validId = Number.isInteger(quizId) && quizId > 0;
 
@@ -68,8 +70,8 @@ export function QuizResultsPage() {
 
   return (
     <section className="quiz-results-page">
-      <Link to="/" className="btn-secondary">
-        &larr; Back to Quizzes
+      <Link to={backLink.backTo} className="btn-secondary">
+        &larr; {backLink.backLabel}
       </Link>
 
       <header className="page-header results-page-header">

@@ -1,4 +1,3 @@
-import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { QuizList } from '../components/QuizList.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.tsx';
@@ -6,7 +5,6 @@ import { getPublishedQuizzes } from '../services/quizService.ts';
 
 /** Route `/`: published quizzes (user story #21). */
 export function QuizListPage() {
-  const navigate = useNavigate();
   const {
     data: quizzes,
     isPending,
@@ -53,12 +51,7 @@ export function QuizListPage() {
         </EmptyState>
       )}
 
-      {!isInitialLoading && !error && quizzes && quizzes.length > 0 && (
-  <QuizList
-    quizzes={quizzes}
-    onTakeQuiz={(quiz) => navigate(`/quizzes/${quiz.id}`)}
-  />
-)}
+      {!isInitialLoading && !error && quizzes && quizzes.length > 0 && <QuizList quizzes={quizzes} />}
     </>
   );
 }

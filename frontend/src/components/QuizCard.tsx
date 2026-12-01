@@ -1,22 +1,17 @@
-
 import type { Quiz } from '../types.ts';
 import { Link } from 'react-router-dom';
+import type { BackLinkState } from '../utils/backLink.ts';
+import { formatDate } from '../utils/format.ts';
 
 interface QuizCardProps {
   quiz: Quiz;
-  onTakeQuiz?: (quiz: Quiz) => void;
+  /** Router state so the quiz/results pages can link back to the list this card is in. */
+  backLink?: BackLinkState;
 }
 
-export function QuizCard({ quiz, onTakeQuiz }: QuizCardProps) {
+export function QuizCard({ quiz, backLink }: QuizCardProps) {
   const course = quiz.courseCode || quiz.course_code || 'General';
-
-  const handleTakeQuiz = () => {
-    if (onTakeQuiz) {
-      onTakeQuiz(quiz);
-    } else {
-      alert(`Starting quiz: "${quiz.name}" (Quiz player feature is under development).`);
-    }
-  };
+  const quizPath = `/quizzes/${quiz.id}`;
 
   return (
     <article className="quiz-card" data-testid={`quiz-card-${quiz.id}`}>
@@ -39,29 +34,33 @@ export function QuizCard({ quiz, onTakeQuiz }: QuizCardProps) {
         <span className="status-badge published">Published</span>
       </div>
 
-      <h3 className="quiz-title">{quiz.name}</h3>
+      <h3 className="quiz-title">
+        <Link to={quizPath} state={backLink} className="quiz-title-link">
+          {quiz.name}
+        </Link>
+      </h3>
       <p className="quiz-description">{quiz.description}</p>
 
       <div className="quiz-card-footer">
         {quiz.createdAt && (
           <span className="quiz-date">
-            Added on {quiz.createdAt}
+            Added {formatDate(quiz.createdAt)}
           </span>
         )}
 
         <div className="quiz-card-actions">
-          <Link to={`/quizzes/${quiz.id}/results`} className="btn-results">
+          <Link to={`${quizPath}/results`} state={backLink} className="btn-results">
             Results
           </Link>
 
-          <button
-            type="button"
+          <Link
+            to={quizPath}
+            state={backLink}
             className="btn-take-quiz"
-            onClick={handleTakeQuiz}
             aria-label={`Take quiz ${quiz.name}`}
           >
             Take Quiz &rarr;
-          </button>
+          </Link>
         </div>
       </div>
     </article>

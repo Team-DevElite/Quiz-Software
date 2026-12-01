@@ -24,6 +24,8 @@ export interface QuizDetail {
   description: string;
   courseCode: string;
   createdAt: string;
+  /** null when the teacher has not assigned a category. */
+  category: Category | null;
 }
 
 export interface AnswerOption {
