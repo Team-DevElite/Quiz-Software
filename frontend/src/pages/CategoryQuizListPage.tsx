@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QuizList } from '../components/QuizList.tsx';
 import { EmptyState, ErrorState, LoadingState } from '../components/PageStates.tsx';
 import { ApiError } from '../services/api.ts';
@@ -8,6 +8,7 @@ import { getQuizzesByCategory } from '../services/quizService.ts';
 
 /** Route `/categories/:id/quizzes`: published quizzes of one category (user story #26). */
 export function CategoryQuizListPage() {
+  const navigate = useNavigate();
   const { id } = useParams();
   const categoryId = Number(id);
   const validId = Number.isInteger(categoryId) && categoryId > 0;
@@ -63,7 +64,12 @@ export function CategoryQuizListPage() {
         </EmptyState>
       )}
 
-      {!error && quizzes.data && quizzes.data.length > 0 && <QuizList quizzes={quizzes.data} />}
+      {!error && quizzes.data && quizzes.data.length > 0 && (
+        <QuizList
+          quizzes={quizzes.data}
+          onTakeQuiz={(quiz) => navigate(`/quizzes/${quiz.id}`)}
+        />
+      )}
     </>
   );
 }

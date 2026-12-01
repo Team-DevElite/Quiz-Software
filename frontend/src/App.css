@@ -570,6 +570,7 @@
     grid-template-columns: 1fr;
   }
 
+}
 
 /* Quiz results */
 .quiz-card-actions {
@@ -742,6 +743,4 @@
   .result-count-grid {
     grid-template-columns: 1fr;
   }
-}
-
 }

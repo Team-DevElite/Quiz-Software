@@ -14,9 +14,14 @@ Quizzer is an educational quiz platform developed by **Team DevElite** for cours
 - Manage questions belonging to a quiz (view, add, and cascade delete).
 - Manage answer options for questions (view, add, edit, and delete).
 - Student Dashboard (React + TypeScript + Vite) displaying active, published quizzes with live search and filter, plus category browsing (`/categories` and `/categories/:id/quizzes`).
-- REST API endpoints for published quizzes (`GET /api/quizzes`) and categories (`GET /api/categories`, `GET /api/categories/{id}`, `GET /api/categories/{id}/quizzes`) with CORS enabled (`@CrossOrigin(origins = "*")`).
+- Student quiz detail page (`/quizzes/:id`) with questions ordered Easy → Normal → Hard, radio-button answer selection, per-question submission, and immediate correct/incorrect feedback. Take Quiz buttons on both the main quiz list and category quiz list navigate to this page.
+- Eight REST endpoints for published quizzes, questions, categories, and answer submission, with CORS enabled (`@CrossOrigin(origins = "*")`), validated answer requests, and applicable 400/403/404 responses. Missing and unpublished quiz details/questions return 404; submitting an answer to an unpublished quiz returns 403.
+- Quiz results page (`/quizzes/:id/results`) with total questions/submissions, per-question correct/wrong counts, and correct percentages (0% for unanswered questions). Results links are available on quiz cards in both quiz lists.
+- SpringDoc OpenAPI documentation and Swagger UI with endpoint summaries, explicit array schemas, and a shared schema describing Spring Boot error responses.
 - Automatic database seeder (`CommandLineRunner`) populating realistic demo quizzes (Scrum Framework, Java Fundamentals, DevOps draft) if the repository is empty on startup.
-- Persist quizzes, questions, and answer options with Spring Data JPA. Deleting a quiz cascades to its questions and answer options.
+- Persist categories, quizzes, questions, answer options, and submitted answers with Spring Data JPA. Deleting a quiz cascades through questions and options to submitted answers.
+
+Quiz results aggregate all submitted answers across users; they are not individual student scores or quiz attempts. Results include unanswered questions with zero counts.
 
 ## Tech stack and structure
 
@@ -25,9 +30,11 @@ Quizzer is an educational quiz platform developed by **Team DevElite** for cours
 | Language | Java 21 (Maven compilation target) |
 | Framework | Spring Boot 3.4.13 |
 | Teacher dashboard | Spring MVC and Thymeleaf |
-| Student dashboard | React 19, TypeScript, and Vite |
+| Student dashboard | React 19, TypeScript, Vite, React Router, and TanStack Query |
+| API documentation | SpringDoc OpenAPI 2.8.15 (`springdoc-openapi-starter-webmvc-ui`) and Swagger UI |
 | Persistence | Spring Data JPA and Hibernate |
 | Local database | H2, in memory |
+| Rahti database profile | PostgreSQL with the runtime JDBC driver included |
 | Build | Maven Wrapper & npm |
 | Tests | JUnit 5, Spring Boot Test, and MockMvc |
 | Container | Multi-stage Docker build using Java 25 images |
@@ -38,8 +45,9 @@ Quiz-Software/
 │   ├── main/
 │   │   ├── java/com/DevElite/Quiz/
 │   │   │   ├── domain/                       # JPA entities and repositories
-│   │   │   ├── service/                      # Quiz and answer option business logic
-│   │   │   ├── web/                          # MVC and REST controllers
+│   │   │   ├── service/                      # Quiz, category, answer option, and answer submission logic
+│   │   │   ├── web/                          # Four MVC controllers and three REST controllers
+│   │   │   │   └── dto/                      # Quiz/question/option DTOs, answer request/response, SpringErrorResponse
 │   │   │   └── QuizApplication.java          # Spring Boot entry point & database seeder
 │   │   └── resources/
 │   │       ├── templates/                    # Thymeleaf teacher dashboard templates
@@ -47,14 +55,15 @@ Quiz-Software/
 │   │       └── application-rahti.properties  # Rahti cloud deployment profile (PostgreSQL)
 │   └── test/
 │       └── java/com/DevElite/Quiz/
-│           └── QuizApplicationTests.java     # MockMvc and JPA integration tests
+│           ├── QuizApplicationTests.java     # Startup, persistence, hierarchy, and MVC checks
+│           └── *Tests.java                   # Category management/repositories, quiz details, REST answers/categories
 ├── frontend/                                 # Student dashboard (React + TypeScript + Vite)
 │   ├── src/
 │   │   ├── components/                       # Shared UI: Layout (header + nav), PageStates, QuizCard, QuizList
-│   │   ├── pages/                            # Routed pages (QuizListPage, CategoryListPage, CategoryQuizListPage, NotFoundPage)
-│   │   ├── services/                         # Backend calls: api.ts (base URL, errors), quizService, categoryService
+│   │   ├── pages/                            # QuizListPage, QuizDetailPage, CategoryListPage, CategoryQuizListPage, NotFoundPage
+│   │   ├── services/                         # api.ts (GET/POST, base URL, errors), quizService, categoryService, answerService
 │   │   ├── App.tsx                           # react-router-dom route table
-│   │   ├── types.ts                          # TypeScript models matching the REST JSON (Quiz, Category)
+│   │   ├── types.ts                          # Category, Quiz, QuizDetail, QuizQuestion, AnswerOption; AnswerResponse is in answerService.ts
 │   │   └── main.tsx                          # React DOM entry point & TanStack QueryClientProvider
 │   ├── package.json                          # Frontend dependencies and scripts
 │   └── vite.config.ts                        # Vite build configuration
@@ -62,7 +71,7 @@ Quiz-Software/
 └── pom.xml                                   # Maven project build & dependencies
 ```
 
-The domain hierarchy is `Category → Quiz → Question → AnswerOption`, with an optional category per quiz. MVC controllers render HTML; the REST controller returns JSON. Category quizzes, quiz questions, and question answer options use `@JsonIgnore` to prevent recursive JSON.
+The domain hierarchy is `Category → Quiz → Question → AnswerOption → Answer`, with an optional category per quiz and each submitted answer referencing one option. MVC controllers render HTML; the three REST controllers return JSON. `Category.quizzes`, `Quiz.questions`, and `Question.answerOptions` use `@JsonIgnore` to prevent recursive entity JSON. The questions endpoint uses DTOs to include option IDs and text without exposing `isCorrect`.
 
 Category persistence is available through `CategoryRepository` (standard CRUD and exact-name lookup). `Category` has an identity-generated `id`, required non-null `name`, optional `description`, and an inverse quiz collection. `Quiz.category` owns the nullable `category_id` foreign key; existing quizzes remain uncategorized. Category relationships have no cascading deletion or orphan removal. Referencing quizzes must be explicitly detached before deleting a category. Students can read categories and published quizzes per category through `CategoryRestController` (`/api/categories`, `/api/categories/{id}`, `/api/categories/{id}/quizzes`). CategoryService provides validated persistence, reads, and `@Transactional` deletion with quiz detachment. Teachers can create categories at `/categories/add` (required name, optional description, maximum 255 characters each), browse categories at `/categories`, and delete categories via `/categories/delete/{id}` (with a confirmation prompt, detaching linked quizzes so they survive as uncategorized). Invalid submissions preserve entered values and show field errors; successful creation redirects to the list. Demo categories (Agile, Programming, Cloud & DevOps) are seeded only when the category repository is empty, independently of existing quizzes. Teachers can navigate between Quizzes and Categories, assign or clear a category in the quiz add/edit forms, and see the category (or Uncategorized) in the quiz list. Invalid category IDs redisplay the form with an error. Newly seeded demo quizzes are linked to their matching categories; existing quizzes are not reassigned.
 
@@ -70,9 +79,10 @@ Category persistence is available through `CategoryRepository` (standard CRUD an
 
 ```mermaid
 erDiagram
-    CATEGORY ||--o{ QUIZ : "categorizes (1:N)"
-    QUIZ ||--o{ QUESTION : "contains (1:N)"
-    QUESTION ||--o{ ANSWER_OPTION : "contains (1:N)"
+    CATEGORY |o--o{ QUIZ : "categorizes (optional category)"
+    QUIZ |o--o{ QUESTION : "contains (nullable parent FK)"
+    QUESTION |o--o{ ANSWER_OPTION : "contains (nullable parent FK)"
+    ANSWER_OPTION ||--o{ ANSWER : "receives (1:N)"
 
     CATEGORY {
         Long id PK
@@ -94,14 +104,20 @@ erDiagram
         Long id PK
         String questionText
         String difficulty "Easy | Normal | Hard"
-        Long quiz_id FK
+        Long quiz_id FK "nullable"
     }
 
     ANSWER_OPTION {
         Long id PK
         String optionText
         Boolean isCorrect
-        Long question_id FK
+        Long question_id FK "nullable"
+    }
+
+    ANSWER {
+        Long id PK
+        Long answer_option_id FK "required"
+        LocalDateTime answeredAt "required"
     }
 ```
 
@@ -110,7 +126,9 @@ erDiagram
 - **`Question`**: `id` (auto-generated PK), `questionText`, `difficulty` (`"Easy"`, `"Normal"`, or `"Hard"`, defaulting to `"Normal"`), and parent `quiz` (`quiz_id` FK with `@OnDelete(CASCADE)`). Owns `@OneToMany` `answerOptions` with `CascadeType.ALL`, `orphanRemoval = true`, and `@JsonIgnore`.
 - **`AnswerOption`**: `id` (auto-generated PK), `optionText`, `isCorrect` (defaults to `false`), and parent `question` (`question_id` FK with `@OnDelete(CASCADE)`).
 
-> Note: An `Answer` entity (`ANSWER_OPTION ||--o{ ANSWER`) is planned for Sprint 2 (Task 11.3) and will be added to this diagram once implemented.
+- **`Answer`**: `id` (auto-generated PK), required `answerOption` (`answer_option_id`, `@ManyToOne(optional = false)`), and non-null `answeredAt` (`LocalDateTime`, initialized by the constructor or `@PrePersist`). Many submitted answers can reference one option. `AnswerRepository` provides CRUD persistence; `AnswerService` saves submissions and returns correctness feedback through `AnswerResponseDto`. No student identity or quiz-attempt grouping is stored.
+
+Deleting an answer option removes its submitted answers through the database foreign key’s `@OnDelete(CASCADE)`. Deleting a question or quiz also cascades through its descendants to answers. Category deletion only detaches quizzes; it preserves their questions, options, and answers. The diagram reflects the JPA foreign-key nullability: `Question.quiz` and `AnswerOption.question` permit null at the mapping level, although the teacher creation routes assign their parent. `Answer.answerOption` is required.
 
 ## Run locally
 
@@ -138,6 +156,8 @@ On Windows PowerShell:
 | Teacher dashboard | http://localhost:8080/ |
 | Quiz list | http://localhost:8080/quizzes |
 | REST API | http://localhost:8080/api/quizzes |
+| Swagger UI | http://localhost:8080/swagger-ui/index.html |
+| OpenAPI JSON | http://localhost:8080/v3/api-docs |
 | Student dashboard | http://localhost:5173/ |
 | H2 console | http://localhost:8080/h2-console |
 
@@ -151,7 +171,18 @@ npm install
 npm run dev
 ```
 
-The frontend will be available at [http://localhost:5173/](http://localhost:5173/) and connects to the backend at `http://localhost:8080`. Pages: `/` (published quizzes), `/categories` (all categories), and `/categories/:id/quizzes` (published quizzes in a category). Because the dashboard uses client-side routing, a static host must rewrite unknown paths to `/index.html` (on Render: rewrite `/*` → `/index.html`).
+The frontend will be available at [http://localhost:5173/](http://localhost:5173/) and connects to the backend at `http://localhost:8080`. Set `VITE_BACKEND_URL` in `frontend/.env.local` to use another backend; Vite reads this value at development startup/build time.
+
+| Frontend route | Page |
+|---|---|
+| `/` | Published quizzes with search; Take Quiz opens the quiz detail page |
+| `/quizzes/:id` | Quiz metadata, ordered questions/options, answer submission and correctness feedback |
+| `/quizzes/:id/results` | Aggregate quiz and per-question submission statistics |
+| `/categories` | Categories with links to their quiz lists |
+| `/categories/:id/quizzes` | Category details and published quizzes; Take Quiz opens the selected quiz’s detail page at `/quizzes/:id` |
+| `*` | Not-found page for unmatched routes |
+
+Because the dashboard uses client-side routing, a static host must rewrite unknown paths to `/index.html` (on Render: rewrite `/*` → `/index.html`).
 
 Use these credentials in the H2 console:
 
@@ -170,24 +201,38 @@ Category creation: `GET /categories/add` displays the form; `POST /categories/ad
 | GET | `/` or `/quizzes` | List quizzes |
 | GET / POST | `/quizzes/add` | Display / submit quiz creation form |
 | GET / POST | `/quizzes/edit/{id}` | Display / submit quiz edit form |
-| GET | `/quizzes/delete/{id}` | Delete a quiz and its children |
+| GET | `/quizzes/delete/{id}` | Delete a quiz, its questions, options, and submitted answers |
 | GET | `/quizzes/{quizId}/questions` | List a quiz's questions |
+| GET / POST | `/quizzes/{quizId}/questions/add` | Display / submit question creation form |
+| GET | `/questions/delete/{id}` | Delete a question and its options and answers |
 | GET | `/questions/{questionId}/options` | List answer options |
 | GET / POST | `/questions/{questionId}/options/add` | Display / submit answer option form |
-| GET | `/options/delete/{id}` | Delete an answer option |
+| GET / POST | `/options/edit/{id}` | Display / submit answer option edit form |
+| GET | `/options/delete/{id}` | Delete an answer option and its submitted answers |
 | GET | `/categories` | List categories |
 | GET / POST | `/categories/add` | Display / submit category creation form |
 | GET | `/categories/delete/{id}` | Detach linked quizzes and delete a category |
 
 ## REST API
 
-| Method | Path | Behavior |
+The REST API documentation is available through Swagger UI.
+
+[Swagger API Documentation](https://quiz-software-soft-dev-proj.2.rahtiapp.fi/swagger-ui/index.html)
+
+| Method | Path | Behavior and responses |
 |---|---|---|
-| GET | `/api/quizzes` | Return only published quizzes (CORS enabled: `@CrossOrigin(origins = "*")`) |
-| POST | `/api/quizzes` | (Temporarily commented out) Save a quiz and return it with HTTP 201 |
-| GET | `/api/categories` | Return all categories as `{id, name, description}` (CORS enabled) |
-| GET | `/api/categories/{id}` | Return one category, or `404 Not Found` |
-| GET | `/api/categories/{id}/quizzes` | Return only published quizzes in one category, or `404 Not Found` |
+| GET | `/api/quizzes` | 200: array of published quizzes; `[]` when none are published |
+| GET | `/api/quizzes/{id}` | 200: quiz ID, name, description, course code and creation date; 400: invalid ID; 404: missing or unpublished quiz |
+| GET | `/api/quizzes/{id}/questions` | 200: array of questions ordered Easy → Normal → Hard (other values last), with option IDs/text and no correctness flags; 400: invalid ID; 404: missing or unpublished quiz |
+| GET | `/api/quizzes/{id}/results` | 200: array of per-question total/correct/wrong answer counts, including zeros for unanswered questions; 400: invalid ID; 404: missing or unpublished quiz |
+| POST | `/api/answers` | Accept `{"answerOptionId": 1}`; 201: saved answer ID, option ID, question ID and `isCorrect`; 400: missing/malformed body or missing/null/invalid option ID; 403: unpublished quiz; 404: missing option |
+| GET | `/api/categories` | 200: array of categories (`id`, `name`, `description`); `[]` when none exist |
+| GET | `/api/categories/{id}` | 200: category object; 400: invalid ID; 404: missing category |
+| GET | `/api/categories/{id}/quizzes` | 200: array of published quizzes in the category, including `[]` when none; 400: invalid ID; 404: missing category |
+
+All eight endpoints allow cross-origin requests through `@CrossOrigin(origins = "*")`. Numeric path IDs must fit a Java `Long`. `POST /api/quizzes` is not implemented.
+
+OpenAPI JSON is available at `/v3/api-docs`; Swagger UI is at `/swagger-ui/index.html`. Annotations document array item types and the default Spring Boot error body (`timestamp`, `status`, `error`, `path`, and configuration-dependent `message`, `trace`, and validation `errors`). `SpringErrorResponse` is a documentation-only schema; Spring Boot still produces error responses.
 
 List published quizzes:
 
@@ -215,7 +260,9 @@ On Windows PowerShell:
 java -jar target/Quiz-0.0.1-SNAPSHOT.jar
 ```
 
-The existing integration suite covers application startup, quiz persistence and deletion, entity relationships and cascade deletion, repository queries, and quiz dashboard routes.
+The existing integration suite covers application startup, quiz persistence/deletion, entity relationships and cascade deletion, repository queries, quiz/category dashboard routes, category assignment and safe detachment, category REST endpoints, published quiz details/questions, answer submission with correctness and 400/403/404 error cases, and quiz results aggregation including unanswered questions and missing/unpublished quizzes.
+
+Frontend validation (from `frontend/`): `npm run lint` and `npm run build`. The CI workflow runs backend Maven verification on Java 21 and frontend install/lint/build on Node.js 24.
 
 ## Containers and Rahti configuration
 
@@ -239,7 +286,11 @@ The Dockerfile uses Java 25 build/runtime images, exposes port 8080, and skips t
 | `DB_USER` | Database username |
 | `DB_PASSWORD` | Database password |
 
-**Deployment preparation remains incomplete:** `pom.xml` does not yet include the PostgreSQL JDBC driver required by this profile. The profile also inherits the enabled H2 console setting from the default configuration. Review these settings before production deployment. Hibernate is configured with `ddl-auto=update`. The deployed app is available at [Quizzer on Rahti](https://quiz-software-soft-dev-proj.2.rahtiapp.fi/).
+`pom.xml` includes `org.postgresql:postgresql` with runtime scope, so the PostgreSQL JDBC driver is available in the packaged application. Activating `rahti` selects the PostgreSQL URL and driver; all five `DB_*` values above must be supplied by the deployment. The Dockerfile does not activate this profile or provision PostgreSQL.
+
+The profile enables SQL logging, DDL generation, and Hibernate `ddl-auto=update`, and includes error messages in responses. It inherits `spring.h2.console.enabled=true` from the default configuration; set `SPRING_H2_CONSOLE_ENABLED=false` in the Rahti environment to disable the console. PostgreSQL persistence depends on the database service and its storage configuration, which are not defined in this repository. No Rahti deployment manifests or Render rewrite configuration are checked in, so profile activation, database storage, SPA rewrites, and the deployed application revision must be verified in the hosting services.
+
+Production links are preserved: [Quizzer on Rahti](https://quiz-software-soft-dev-proj.2.rahtiapp.fi/) and the Swagger link above. This README describes the checked-in implementation; production availability and Sprint 2 deployment parity have not been verified.
 
 ## Retrospectives
 

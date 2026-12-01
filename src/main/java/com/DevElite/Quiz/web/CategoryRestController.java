@@ -12,6 +12,15 @@ import com.DevElite.Quiz.domain.Category;
 import com.DevElite.Quiz.domain.CategoryRepository;
 import com.DevElite.Quiz.domain.Quiz;
 import com.DevElite.Quiz.domain.QuizRepository;
+import com.DevElite.Quiz.web.dto.SpringErrorResponse;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 /**
  * Student-facing JSON endpoints for categories at /api/categories
@@ -26,6 +35,7 @@ import com.DevElite.Quiz.domain.QuizRepository;
 @CrossOrigin(origins = "*")
 @RestController
 @RequestMapping("/api/categories")
+@Tag(name = "Categories", description = "Browse categories and their published quizzes")
 public class CategoryRestController {
 
     private final CategoryRepository categoryRepository;
@@ -45,6 +55,13 @@ public class CategoryRestController {
      * @return every category, or an empty list when none have been added
      */
     @GetMapping
+    @Operation(summary = "List all categories",
+            description = "Returns all categories, or an empty list when no categories have been added.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Categories retrieved successfully",
+                content = @Content(mediaType = "application/json",
+                        array = @ArraySchema(schema = @Schema(implementation = Category.class))))
+    })
     public Iterable<Category> getCategories() {
         return categoryRepository.findAll();
     }
@@ -56,6 +73,19 @@ public class CategoryRestController {
      * @throws ResponseStatusException 404 Not Found if no category has this id
      */
     @GetMapping("/{id}")
+    @Operation(summary = "Get a category by ID",
+            description = "Returns the category with the specified ID, including its name and description.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Category retrieved successfully",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = Category.class))),
+        @ApiResponse(responseCode = "400", description = "Category ID is not a valid integer",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = SpringErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "No category exists with the specified ID",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = SpringErrorResponse.class)))
+    })
     public Category getCategory(@PathVariable Long id) {
         return categoryRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -69,6 +99,20 @@ public class CategoryRestController {
      * @throws ResponseStatusException 404 Not Found if no category has this id
      */
     @GetMapping("/{id}/quizzes")
+    @Operation(summary = "List published quizzes in a category",
+            description = "Returns the published quizzes belonging to the specified category, "
+                    + "or an empty list when the category has no published quizzes.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Published quizzes retrieved successfully",
+                content = @Content(mediaType = "application/json",
+                        array = @ArraySchema(schema = @Schema(implementation = Quiz.class)))),
+        @ApiResponse(responseCode = "400", description = "Category ID is not a valid integer",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = SpringErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "No category exists with the specified ID",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = SpringErrorResponse.class)))
+    })
     public Iterable<Quiz> getQuizzesOfCategory(@PathVariable Long id) {
         if (!categoryRepository.existsById(id)) {
             throw new ResponseStatusException(

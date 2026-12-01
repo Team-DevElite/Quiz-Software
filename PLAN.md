@@ -20,7 +20,7 @@
 ## Milestone 1: Environment, Dependencies & Build Foundation
 - [x] **Task 1.1**: Initialize Git repository and add `.gitignore` for Java/Maven/VS Code.
 - [x] **Task 1.2**: Configure in-memory H2 database and H2 console in `application.properties`.
-- [x] **Task 1.3**: Resolve `pom.xml` build configuration (Set Spring Boot parent to `3.4.2`, replace invalid `spring-boot-starter-webmvc` with `spring-boot-starter-web`, add standard `spring-boot-starter-test`).
+- [x] **Task 1.3**: Resolve `pom.xml` build configuration (Set Spring Boot parent to `3.4.2` initially (current parent: `3.4.13`), replace invalid `spring-boot-starter-webmvc` with `spring-boot-starter-web`, add standard `spring-boot-starter-test`).
 - [x] **Task 1.4**: Verify build environment & Maven wrapper configuration (Synchronized `distributionUrl` in `maven-wrapper.properties` with Maven 3.9.16 and verified starter configuration).
 
 ---
@@ -99,7 +99,7 @@
 - [x] **Task 9.3**: Add `spring-boot-starter-validation` to `pom.xml` and set `server.error.include-message=always` in `application.properties` and `application-rahti.properties`.
   - Added `spring-boot-starter-validation` to `pom.xml` and `server.error.include-message=always` to both `application.properties` and `application-rahti.properties`.
 - [x] **Task 9.4** *(Ex 9)*: Add `## Data model` (Mermaid `erDiagram` + entity/attribute/relationship prose) to `README.md` and keep it updated as new entities are added.
-  - Added `## Data model` to `README.md` covering `Category`, `Quiz`, `Question`, and `AnswerOption` (update when `Answer` is added in Task 11.3).
+  - README data model now covers `Category`, `Quiz`, `Question`, `AnswerOption`, and `Answer`, including nullable foreign keys, answer timestamps, and cascade deletion.
 
 ---
 
@@ -118,47 +118,42 @@
 ---
 
 ## Milestone 11: Student REST API — Quizzes, Questions, Answers & Results (Ex 10–13)
-- [ ] **Task 11.1** *(Ex 10)*: Implement `GET /api/quizzes/{id}` in `QuizRestController` returning `404 Not Found` (`ResponseStatusException`) when quiz ID does not exist + `MockMvc` tests.
-  - Note: `QuizRestController` currently has a commented-out `POST /api/quizzes` and unused imports to clean up.
-- [ ] **Task 11.2** *(Ex 11)*: Implement `GET /api/quizzes/{id}/questions` returning questions with nested `answerOptions` (using `@JsonManagedReference`/`@JsonBackReference` or DTOs) sorted `Easy` → `Normal` → `Hard`, returning `404 Not Found` if quiz does not exist + `MockMvc` tests.
-  - Note: `Question.answerOptions` currently has `@JsonIgnore` (and `Question.quiz` has no `@JsonIgnore`), so switching to `@JsonManagedReference`/`@JsonBackReference` or response DTOs should keep JSON non-cyclic and avoid leaking unwanted fields.   - Progress: Created student-facing QuizDto, QuestionDto, and AnswerOptionDto records under web/dto. AnswerOptionDto deliberately excludes isCorrect. Backend tests passed.
-- [ ] **Task 11.3** *(Ex 12)*: Create `Answer` JPA entity (`@ManyToOne AnswerOption` with `@OnDelete(CASCADE)`), `AnswerRepository`, `CreateAnswerDto` (`@NotNull answerOptionId`), `AnswerResponseDto`, and `AnswerRestController` (`POST /api/answers`) handling null `answerOptionId` (`400`), nonexistent `answerOptionId` (`404`), and unpublished quiz (`400`/`403`) + tests.
-- [ ] **Task 11.4** *(Ex 13)*: Create `QuestionResultDto` (`questionId`, `questionText`, `questionDifficulty`, `totalAnswers`, `correctAnswers`, `wrongAnswers`), add aggregation logic in service/repository (including 0-answer questions), and implement `GET /api/quizzes/{id}/results` (`404 Not Found` if quiz missing) + `MockMvc` tests.
+- [x] **Task 11.1** *(Ex 10)*: Implement `GET /api/quizzes/{id}` using `QuizDto`; missing and unpublished quizzes return `404`. Covered by `QuizDetailRestTests` and local HTTP checks, including invalid IDs (`400`).
+- [x] **Task 11.2** *(Ex 11)*: Implement `GET /api/quizzes/{id}/questions` using `QuestionDto` and nested `AnswerOptionDto`, ordered Easy → Normal → Hard (other values last). Option correctness is excluded. Missing/unpublished quizzes return `404`; invalid IDs return `400`. DTO mapping keeps entity `@JsonIgnore` annotations intact. Verified through backend tests and local HTTP/schema checks.
+- [x] **Task 11.3** *(Ex 12)*: Implement `Answer`, `AnswerRepository`, validated `CreateAnswerDto`, `AnswerResponseDto`, `AnswerService`, and `POST /api/answers`. Submissions return `201` with correctness feedback; missing/null/invalid input returns `400`, missing options `404`, and unpublished quizzes `403`. Answer references use database cascade deletion. Covered by `AnswerRestControllerTests` and local HTTP checks.
+- [x] **Task 11.4** *(Ex 13)*: Implement `QuestionResultDto`, repository lookup of quiz submissions, and aggregation in `QuizRestController` for `GET /api/quizzes/{id}/results`. Returns per-question total/correct/wrong counts, including zeros for unanswered questions and an empty array for quizzes without questions. Missing/unpublished quizzes return `404`; invalid IDs return `400`. Verified with `QuizResultsRestTests` and local HTTP/schema checks.
 
 ---
 
 ## Milestone 12: Student REST API — Categories & Swagger Documentation (Ex 14–17)
 - [x] **Task 12.1** *(Ex 14–15, issue #45)*: Create `CategoryRestController` (`@RequestMapping("/api/categories")`, `@CrossOrigin(origins = "*")`) with `GET /api/categories` and `GET /api/categories/{id}` (`404 Not Found` if missing) + `MockMvc` tests.
 - [x] **Task 12.2** *(Ex 16, story #26)*: Add `findByCategoryIdAndIsPublishedTrue(Long categoryId)` to `QuizRepository` and implement `GET /api/categories/{id}/quizzes` returning only published quizzes of the category (`404 Not Found` if category missing) + `MockMvc` tests (`CategoryQuizzesRestTests`). *(Implemented in commit `48ee4d9`)*
-- [ ] **Task 12.3** *(Ex 17)*: Add `org.springdoc:springdoc-openapi-starter-webmvc-ui:2.8.15` to `pom.xml`, annotate all REST controllers/methods with `@Tag`, `@Operation`, and `@ApiResponses`/`@ApiResponse`, test all endpoints & error cases in `/swagger-ui/index.html`, and add the Rahti Swagger link under `## REST API` in `README.md`.
+- [x] **Task 12.3** *(Ex 17, implementation and local API verification)*: Add SpringDoc OpenAPI `2.8.15`, annotate all eight REST operations with tags, summaries, success/error responses, explicit array schemas, and the documentation-only `SpringErrorResponse` schema. Preserve the Rahti Swagger link in README. Local HTTP responses and generated `/v3/api-docs` were checked against actual JSON.
+- [ ] **Task 12.3a** *(Ex 17, manual verification)*: Open `/swagger-ui/index.html` in a browser and exercise all endpoints and applicable 400/403/404 scenarios through Swagger UI. Verify the production Swagger deployment separately under Task 15.1.
 
 ---
 
 ## ♻️ Shared Student Frontend Foundation — reuse, don't rebuild (issues #45–#47 & TanStack Query migration)
-The routing and plumbing below already exist on `develop`. Pages for stories #22, #23, #24 and #26 should plug into them instead of re-creating them:
-- **Routing** (`react-router-dom` installed): routes live in `frontend/src/App.tsx` inside the `<Layout>` route (`/` → `QuizListPage`, `/categories` → `CategoryListPage`, `/categories/:id/quizzes` → `CategoryQuizListPage`). Add remaining pages by adding one `<Route>` there (`quizzes/:id`, `quizzes/:id/results`); unknown paths fall through to `NotFoundPage`.
-- **Navigation menu**: `components/Layout.tsx` renders the header, the `Quizzes` / `Categories` menu (`NavLink`), the routed page and the footer. Do not add another header or menu per page.
-- **API calls**: `services/api.ts` exports `BACKEND_URL`, `getJson`, and `ApiError` (with `.status` for 404 handling); add a shared `postJson` helper there when implementing `POST /api/answers` (Task 13.3). Existing service functions: `getPublishedQuizzes` and `getQuizzesByCategory` (`services/quizService.ts`), `getCategories` and `getCategory(id)` (`services/categoryService.ts`).
-- **Data fetching & caching (`@tanstack/react-query`)**:
-  - Shared `QueryClient` in `frontend/src/main.tsx` skips retries on 4xx `ApiError` responses (e.g. `404`) and retries transient network/5xx errors once.
-  - Reads use `useQuery` (existing keys: `['quizzes', 'published']`, `['categories']`); include route params in `queryKey`, forward `signal` (`queryFn: ({ signal }) => getX(id, signal)`), and compute `isInitialLoading = isPending || (isFetching && !data)` so error retries display the loading spinner cleanly.
-  - Mutations (`POST /api/answers` in Task 13.3) should use `useMutation` and invalidate the quiz results query cache on success so `QuizResultsPage` does not show stale counts.
-  - `hooks/useApiData.ts` has been removed.
-- **UI states**: `components/PageStates.tsx` (`LoadingState`, `ErrorState`, `EmptyState`) and the `.page-header` / `.page-title` CSS classes.
-- **Types**: `Category` and `Quiz` (including `Quiz.category`) are in `types.ts`; add `Question`, `AnswerOption`, `AnswerResponse`, and `QuestionResult` there for Tasks 13.2–13.4.
-- **Deployment note** (Task 15.1): client-side routes need the Render SPA rewrite `/* -> /index.html`.
+The shared routing and API infrastructure are implemented; reuse them for any remaining work:
+- **Routing**: `frontend/src/App.tsx` registers `/` → `QuizListPage`, `/quizzes/:id` → `QuizDetailPage`, `/quizzes/:id/results` → `QuizResultsPage`, `/categories` → `CategoryListPage`, and `/categories/:id/quizzes` → `CategoryQuizListPage`; unmatched paths render `NotFoundPage`.
+- **Navigation**: `Layout.tsx` provides shared Quizzes/Categories navigation. Both quiz-list pages pass `onTakeQuiz` to navigate to `/quizzes/:id`; quiz cards expose Results links.
+- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers.
+- **Data fetching and caching**: `main.tsx` provides a shared TanStack Query client, skips retries on 4xx responses, and retries transient failures once. Reads use route-specific query keys and abort signals; submissions use `useMutation`. Explicit results-cache invalidation after submission remains pending in Task 13.3a.
+- **UI states**: `PageStates.tsx` supplies loading/error/empty states. Quiz detail and results pages show generic API errors with retry controls, including HTTP 404 responses; browser behavior remains to be manually verified.
+- **Types**: `types.ts` defines `Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, and `QuestionResult`. `AnswerResponse` is defined in `answerService.ts`.
+- **Deployment**: Static hosting requires the Render SPA rewrite `/* → /index.html`; production configuration remains to be verified in Task 15.1.
 
 ---
 
 ## Milestone 13: Student Frontend — Navigation, Quizzes, Answering & Results (S2-US5, S2-US6, S2-US7, S2-US8 / Ex 18–21)
-- [ ] **Task 13.1** *(Ex 18)*: Install `react-router-dom`, extract API service modules (`frontend/src/services/quizService.ts`, `categoryService.ts`), add top navigation menu (`Quizzes`, `Categories`) in `components/Layout.tsx`, update `types.ts` and `QuizCard.tsx` to display `category`, turn quiz name into a link to `/quizzes/:id` (removing placeholder `alert()`), and add a Results link (`/quizzes/:id/results`) next to each quiz.
-  - [x] *Partial (issues #38/#39, story #21)*: `GET /api/quizzes` category serialization verified by `QuizRestCategoryTests`; `Category` type added to `types.ts` and `QuizCard.tsx` shows a category badge (or "Uncategorized").
-  - [x] *Partial (issues #46/#47, story #25)*: `react-router-dom` installed; `services/` layer (`api.ts`, `quizService.ts`, `categoryService.ts`) extracted; `Quizzes` / `Categories` navigation menu in `components/Layout.tsx`; quiz list moved to `pages/QuizListPage.tsx`. See *Shared Student Frontend Foundation* above.
-  - [x] *Partial (TanStack Query migration)*: `@tanstack/react-query` installed with shared `QueryClientProvider` in `main.tsx`; `QuizListPage.tsx` and `CategoryListPage.tsx` migrated to `useQuery`; obsolete `hooks/useApiData.ts` removed.
-  - [ ] *Remaining (stories #22–#24)*: turn quiz name / "Take Quiz" into a link to `/quizzes/:id` (removing the placeholder `alert()` in `QuizCard.tsx`) and add a Results link (`/quizzes/:id/results`).
-- [ ] **Task 13.2** *(Ex 19)*: Add `Question`/`AnswerOption` types to `types.ts` and `getQuiz(id, signal)`/`getQuizQuestions(id, signal)` to `quizService.ts`; create `QuizPage.tsx` registered at `quizzes/:id` in `App.tsx` using `useQuery`, `ApiError.status === 404` handling, and `PageStates.tsx`, showing quiz name, description, questions ordered `Easy` → `Normal` → `Hard` with their answer options, empty states, and back link.
-- [ ] **Task 13.3** *(Ex 20)*: Add `postJson` to `services/api.ts`, `AnswerResponse` to `types.ts`, and `submitAnswer` to `quizService.ts`; add per-question radio selection and Submit button in `QuizPage.tsx` using `useMutation` (invalidating the quiz results query key on success) to call `POST /api/answers` and show immediate feedback dialog (*"That is correct, good job!"* / *"That is not correct, try again"*).
-- [ ] **Task 13.4** *(Ex 21)*: Add `QuestionResult` to `types.ts` and `getQuizResults(id, signal)` to `quizService.ts`; create `QuizResultsPage.tsx` registered at `quizzes/:id/results` in `App.tsx` using `useQuery`, `PageStates.tsx`, and `ApiError.status === 404` handling, displaying quiz total questions and total answers, and per-question text, difficulty, total answers, correct percentage (guarding `0` answers), correct count, and wrong count.
+- [x] **Task 13.1** *(Ex 18, implemented navigation)*: Install React Router, extract shared API services, add Quizzes/Categories navigation, display quiz categories, wire Take Quiz navigation from both the main and category quiz lists, and add Results links to quiz cards. Source reviewed; frontend lint and production build passed.
+- [ ] **Task 13.1a** *(Ex 18, remaining acceptance detail)*: Make the quiz title itself a link to `/quizzes/:id`; it is currently plain heading text. Take Quiz navigation is already implemented.
+- [x] **Task 13.2** *(Ex 19)*: Implement `QuizDetailPage.tsx` at `/quizzes/:id`, `QuizDetail`/`QuizQuestion`/`AnswerOption` types, `getQuizById` and `getQuizQuestions`. Display quiz metadata, ordered questions/options, loading/error/empty states, invalid-ID handling, retry controls, and back navigation. HTTP 404 responses use the generic error state. Source reviewed; frontend lint/build and backend question-ordering/visibility checks passed.
+- [x] **Task 13.3** *(Ex 20, core answer submission)*: Implement shared `postJson`, `AnswerResponse` and `submitAnswer` in `answerService.ts`, radio selection and per-question Submit buttons in `QuizDetailPage.tsx` using `useMutation`. Show inline “Correct answer!” / “Incorrect answer.” feedback and submission errors. Frontend lint/build and backend correct/incorrect submission checks passed.
+- [ ] **Task 13.3a** *(remaining cache integration)*: Explicitly invalidate `['quiz', quizId, 'results']` after a successful submission. The current mutation only updates local feedback state; returning to results relies on the default query refetch behavior.
+- [ ] **Task 13.3b** *(manual acceptance review)*: Verify the inline feedback and disabled resubmission behavior in a browser against the exercise’s requested feedback dialog/retry behavior; implement any required acceptance differences before sign-off.
+- [x] **Task 13.4** *(Ex 21)*: Implement `QuestionResult`, `getQuizResults`, and `QuizResultsPage.tsx` at `/quizzes/:id/results`. Display total questions/submissions, per-question text/difficulty, correct/wrong/total counts, percentages guarded against zero submissions, empty states, generic API error/retry states, and back navigation. Correct desktop CSS scope while retaining responsive overrides. Frontend lint/build, CSS parsing/scope checks, and backend results checks passed.
+- [ ] **Task 13.5** *(manual frontend verification)*: Test navigation from both quiz lists, answering and opening results, invalid/missing/unpublished quiz handling, loading/error/retry/empty states, and desktop/mobile layouts in a browser. Automated lint/build and API checks do not replace this browser verification.
 
 ---
 
@@ -170,5 +165,15 @@ The routing and plumbing below already exist on `develop`. Pages for stories #22
 
 ## Milestone 15: Production Deployment, Developer Guide, Release & Sprint Review (Ex 24–27)
 - [ ] **Task 15.1** *(Ex 24)*: Deploy Sprint 2 backend to Rahti and frontend to Render (with SPA rewrite `/* -> /index.html`), test answering quizzes & viewing results in production, and verify live URL in `README.md`.
-- [ ] **Task 15.2** *(Ex 25)*: Restructure `README.md` `## Developer guide` into `### Backend` and `### Frontend` (exact directory, install/run commands, backend/frontend tech stacks including `react-router-dom` and `@tanstack/react-query`, H2 dev vs. PostgreSQL prod DBs) and remove the outdated PostgreSQL driver note (`pom.xml` already includes `org.postgresql:postgresql`).
+- [ ] **Task 15.2** *(Ex 25, remaining guide structure)*: Restructure README’s existing local backend/frontend instructions into `## Developer guide` with `### Backend` and `### Frontend`, while preserving production links and accurate commands/configuration.
+  - [x] Audit README against source: document all entities and eight REST endpoints, frontend routes/results, SpringDoc/Swagger, PostgreSQL runtime driver, Rahti environment variables, and local H2 versus PostgreSQL. Remove the outdated missing-driver claim. The requested Developer guide heading hierarchy is not yet present.
 - [ ] **Task 15.3** *(Ex 26–27)*: Push all work to `main`, create GitHub Release tag `sprint2` titled `"Sprint 2"`, verify realistic demo data, and prepare Sprint Review presentation before Tue 1.12. 23:59.
+
+## Verified local checks
+
+- [x] Backend `./mvnw test`: 43 tests passed, zero failures/errors (latest integration verification on 1 December 2026).
+- [x] Frontend `npm run lint` and `npm run build`: passed.
+- [x] Repeat 34 REST HTTP/schema checks plus seven results scenarios against an isolated local in-memory H2 database: passed. Results cases cover unanswered questions, updated correct/wrong counts, invalid/overflow IDs, missing/unpublished quizzes, and empty quizzes.
+- [x] Verify explicit results array/error schemas in generated OpenAPI and confirm general results styles are outside the 768px mobile media query. CSS parsing and whitespace checks passed.
+
+These are local automated/source checks. Swagger UI browser testing, frontend browser acceptance testing, production deployment verification, and the Sprint 2 release remain pending above.

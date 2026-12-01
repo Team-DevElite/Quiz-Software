@@ -39,24 +39,24 @@ export function QuizResultsPage() {
     );
   }
 
-  
-if (quizQuery.error || resultsQuery.error) {
-  const errorMessage =
-    quizQuery.error?.message ||
-    resultsQuery.error?.message ||
-    'Something went wrong while loading quiz results.';
 
-  return (
-    <ErrorState
-      title="Failed to Load Quiz Results"
-      message={errorMessage}
-      onRetry={() => {
-        void quizQuery.refetch();
-        void resultsQuery.refetch();
-      }}
-    />
-  );
-}
+  if (quizQuery.error || resultsQuery.error) {
+    const errorMessage =
+      quizQuery.error?.message ||
+      resultsQuery.error?.message ||
+      'Something went wrong while loading quiz results.';
+
+    return (
+      <ErrorState
+        title="Failed to Load Quiz Results"
+        message={errorMessage}
+        onRetry={() => {
+          void quizQuery.refetch();
+          void resultsQuery.refetch();
+        }}
+      />
+    );
+  }
 
 
   const results = resultsQuery.data ?? [];
