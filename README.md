@@ -295,6 +295,7 @@ Production links are preserved: [Quizzer on Rahti](https://quiz-software-soft-de
 ## Retrospectives
 
 - **Sprint 1 Retrospective (Mad / Sad / Glad):** [Flinga board](https://edu.flinga.fi/s/ETS4JQN)
+- **Sprint 2 Retrospective (Mad / Sad / Glad / Action):** [Flinga board](https://edu.flinga.fi/s/ETLM488)
 
 ## Team and project documentation
 
