@@ -8,6 +8,7 @@ import { NotFoundPage } from './pages/NotFoundPage.tsx';
 import './App.css';
 import { QuizDetailPage } from './pages/QuizDetailPage.tsx';
 import { QuizResultsPage } from './pages/QuizResultsPage.tsx';
+import { ReviewPage } from './pages/ReviewPage.tsx';
 
 /**
  * Student dashboard routes.
@@ -20,6 +21,7 @@ export function App() {
           <Route index element={<QuizListPage />} />
           <Route path="quizzes/:id" element={<QuizDetailPage />} />
           <Route path="quizzes/:id/results" element={<QuizResultsPage />} />
+          <Route path="quizzes/:id/review" element={<ReviewPage />} />
           <Route path="categories" element={<CategoryListPage />} />
           <Route path="categories/:id/quizzes" element={<CategoryQuizListPage />} />
           <Route path="*" element={<NotFoundPage />} />

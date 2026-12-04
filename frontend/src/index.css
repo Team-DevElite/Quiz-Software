@@ -72,3 +72,67 @@ body {
   display: flex;
   flex-direction: column;
 }
+
+/* ---- Quiz review page ---- */
+.review-form {
+  max-width: 720px;
+  margin: 1.5rem auto;
+  padding: 1.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.review-form h2 {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--text-h);
+}
+
+.review-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.review-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  font: inherit;
+  color: var(--text-h);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+.review-rating {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.review-rating legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.review-rating label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  cursor: pointer;
+}
+
+.review-form-hint {
+  margin: -0.5rem 0 1rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}

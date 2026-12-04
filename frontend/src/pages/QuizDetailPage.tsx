@@ -121,6 +121,14 @@ export function QuizDetailPage() {
           )}
           {quiz.createdAt && <span>Added {formatDate(quiz.createdAt)}</span>}
         </p>
+
+        <Link
+            to={`/quizzes/${quiz.id}/review`}
+            state={{ backTo: location.pathname, backLabel: quiz.name }}
+            className="btn-secondary"
+          >
+            Review this quiz
+        </Link>
       </header>
 
       {questionsQuery.isPending && (
