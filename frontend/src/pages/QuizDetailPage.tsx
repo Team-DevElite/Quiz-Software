@@ -132,7 +132,7 @@ export function QuizDetailPage() {
         </Link>
       </header>
 
-      <QuizReviews quizId={quiz.id} />
+      <QuizReviews quizId={quiz.id} pageReady={!questionsQuery.isPending} />
 
       {questionsQuery.isPending && (
         <LoadingState title="Loading Questions..." message="Fetching quiz questions." />

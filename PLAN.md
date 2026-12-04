@@ -188,3 +188,7 @@ These are local automated/source checks. Swagger UI browser testing, frontend br
 ## Student story: View quiz reviews
 - [x] **Task 16.2**: Let students read reviews on the quiz detail page through a published-only GET endpoint, newest first, with loading/error/empty states and cache refresh after submission. Add REST regression coverage and synchronize documentation.
   - Verification: Java 21 Maven tests with explicit Mockito javaagent passed (59 tests, including 13 review tests); frontend lint and production build passed; OpenAPI array schema and Swagger UI availability verified by MockMvc. Browser acceptance testing remains pending.
+
+- [x] **Task 16.3**: Add a "See Reviews" button to shared quiz cards, linking directly to the quiz page review section from both main and category quiz lists; allow card actions to wrap on narrow screens. Frontend lint and production build passed.
+
+- [x] **Task 16.4**: Fix See Reviews scroll positioning by waiting for question and review loading to settle before scrolling, with space above the target heading. Frontend lint and production build passed.

@@ -138,6 +138,7 @@ body {
 }
 /* Student review text keeps line breaks and wraps long nicknames/comments on mobile. */
 .quiz-reviews {
+  scroll-margin-top: 24px;
   margin: 1.5rem 0;
   padding: 1.5rem;
   background: var(--bg-card);

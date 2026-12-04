@@ -1,17 +1,32 @@
+import { useEffect, useRef } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getQuizReviews } from '../services/reviewService.ts';
 import { formatDate } from '../utils/format.ts';
 import { ErrorState, LoadingState } from './PageStates.tsx';
 
 /** Student opinions displayed independently of quiz questions and answer progress. */
-export function QuizReviews({ quizId }: { quizId: number }) {
+export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: boolean }) {
+  const sectionRef = useRef<HTMLElement>(null);
+  const { hash } = useLocation();
+
   const reviewsQuery = useQuery({
     queryKey: ['quiz', quizId, 'reviews'],
     queryFn: ({ signal }) => getQuizReviews(quizId, signal),
   });
 
+  // Wait for the final page height so the browser does not clamp the anchor scroll
+  // while question/review placeholders are still being replaced.
+  useEffect(() => {
+    if (hash !== '#quiz-reviews' || !pageReady || reviewsQuery.isPending) return;
+    const frame = requestAnimationFrame(() => {
+      sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hash, quizId, pageReady, reviewsQuery.isPending]);
+
   return (
-    <section className="quiz-reviews" aria-labelledby="quiz-reviews-title">
+    <section ref={sectionRef} id="quiz-reviews" className="quiz-reviews" aria-labelledby="quiz-reviews-title">
       <h3 id="quiz-reviews-title">Student reviews</h3>
       {reviewsQuery.isPending && (
         <LoadingState title="Loading Reviews..." message="Fetching student opinions." />
