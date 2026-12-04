@@ -184,3 +184,7 @@ The shared routing and API infrastructure are implemented; reuse them for any re
 - [x] Verify explicit results array/error schemas in generated OpenAPI and confirm general results styles are outside the 768px mobile media query. CSS parsing and whitespace checks passed.
 
 These are local automated/source checks. Swagger UI browser testing, frontend browser acceptance testing, production deployment verification, and the Sprint 2 release remain pending above.
+
+## Student story: View quiz reviews
+- [x] **Task 16.2**: Let students read reviews on the quiz detail page through a published-only GET endpoint, newest first, with loading/error/empty states and cache refresh after submission. Add REST regression coverage and synchronize documentation.
+  - Verification: Java 21 Maven tests with explicit Mockito javaagent passed (59 tests, including 13 review tests); frontend lint and production build passed; OpenAPI array schema and Swagger UI availability verified by MockMvc. Browser acceptance testing remains pending.

@@ -285,3 +285,8 @@ The Product Owner defined the following implementation priority for Sprint 1:
   - **Acceptance Criteria**: Backend exposes `GET /api/categories`. Frontend page `/categories` is accessible from the navigation menu and lists all categories with clickable category names linking to `/categories/:id/quizzes`.
 - **S2-US10 (Exercises 15, 16, 23)**: *As a student, I want to see a list of quizzes of a category so that I can browse the quizzes in a category.*
   - **Acceptance Criteria**: Backend exposes `GET /api/categories/{id}` and `GET /api/categories/{id}/quizzes` returning only published quizzes of that category (`404` if category does not exist). Frontend page `/categories/:id/quizzes` displays the category details and its published quizzes with links to take each quiz and view its results.
+
+### Student story: View quiz reviews
+As a student, I want to see the reviews of a quiz so that I can learn what others think about the quiz.
+
+The quiz detail page shows reviewer nicknames, ratings out of 5, comments and dates, newest first. Loading, retryable errors and an empty state are supported. `GET /api/quizzes/{quizId}/reviews` returns review DTOs ordered by creation time descending, then ID descending. Only published quizzes are accessible; missing or unpublished quizzes return 404, malformed IDs return 400, and quizzes without reviews return an empty array. Submitting a review invalidates the cached review list.
