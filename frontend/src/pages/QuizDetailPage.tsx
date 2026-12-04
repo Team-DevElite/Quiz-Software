@@ -5,6 +5,7 @@ import { getQuizById, getQuizQuestions } from '../services/quizService.ts';
 import type { AnswerResponse } from '../services/answerService.ts';
 import type { QuizQuestion } from '../types.ts';
 import { ErrorState, LoadingState } from '../components/PageStates.tsx';
+import { QuizReviews } from '../components/QuizReviews.tsx';
 import { QuestionCard } from '../components/QuestionCard.tsx';
 import { readBackLink, type BackLinkState } from '../utils/backLink.ts';
 import { formatDate } from '../utils/format.ts';
@@ -130,6 +131,8 @@ export function QuizDetailPage() {
             Review this quiz
         </Link>
       </header>
+
+      <QuizReviews quizId={quiz.id} />
 
       {questionsQuery.isPending && (
         <LoadingState title="Loading Questions..." message="Fetching quiz questions." />

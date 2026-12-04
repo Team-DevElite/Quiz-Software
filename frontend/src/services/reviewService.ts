@@ -1,4 +1,4 @@
-import { postJson } from './api.ts';
+import { getJson, postJson } from './api.ts';
 
 /** Body of `POST /api/quizzes/:id/reviews`. */
 export interface CreateReviewRequest {
@@ -33,4 +33,9 @@ export const RATING_OPTIONS = [
 /** Saves a student's review of a published quiz. */
 export function submitReview(quizId: number, review: CreateReviewRequest): Promise<ReviewResponse> {
   return postJson<ReviewResponse, CreateReviewRequest>(`/api/quizzes/${quizId}/reviews`, review);
+}
+
+/** Loads only this published quiz's reviews, newest first. */
+export function getQuizReviews(quizId: number, signal?: AbortSignal): Promise<ReviewResponse[]> {
+  return getJson<ReviewResponse[]>(`/api/quizzes/${quizId}/reviews`, signal);
 }

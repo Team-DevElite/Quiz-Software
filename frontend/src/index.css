@@ -136,3 +136,24 @@ body {
   font-size: 0.875rem;
   color: var(--text-muted);
 }
+/* Student review text keeps line breaks and wraps long nicknames/comments on mobile. */
+.quiz-reviews {
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.review-card + .review-card {
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.review-card h4 { margin: 0; color: var(--text-h); }
+.review-comment { white-space: pre-wrap; }

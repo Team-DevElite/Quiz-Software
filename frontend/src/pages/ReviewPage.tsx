@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { getQuizById } from '../services/quizService.ts';
 import {
   MAX_NICKNAME_LENGTH,
@@ -15,6 +15,7 @@ import { readBackLink } from '../utils/backLink.ts';
 export function ReviewPage() {
   const { id } = useParams<{ id: string }>();
   const location = useLocation();
+  const queryClient = useQueryClient();
   const backLink = readBackLink(location.state);
 
   const quizId = Number(id);
@@ -32,6 +33,7 @@ export function ReviewPage() {
 
   const reviewMutation = useMutation({
     mutationFn: () => submitReview(quizId, { nickname: nickname.trim(), rating, comment: comment.trim() }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['quiz', quizId, 'reviews'] }),
   });
 
   if (!validId) {
