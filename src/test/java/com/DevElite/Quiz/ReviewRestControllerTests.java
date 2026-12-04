@@ -2,6 +2,8 @@ package com.DevElite.Quiz;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import java.time.LocalDateTime;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -39,6 +41,63 @@ class ReviewRestControllerTests {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
                 .andExpect(status().is(expectedStatus));
+    }
+
+    @Test
+    void documentsReviewListResponseAndServesSwaggerUi() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews'].get.responses['200'].content['application/json'].schema.type")
+                        .value("array"));
+        mockMvc.perform(get("/swagger-ui/index.html"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void listsOnlyRequestedQuizReviewsNewestFirst() throws Exception {
+        Quiz quiz = createQuiz(true);
+        LocalDateTime timestamp = LocalDateTime.of(2026, 12, 4, 12, 0);
+        Review older = new Review(quiz, "First student", 2, "Needs more examples");
+        older.setCreatedAt(timestamp.minusDays(1));
+        reviewRepository.save(older);
+        Review tied = new Review(quiz, "Second student", 4, "Useful practice");
+        tied.setCreatedAt(timestamp);
+        reviewRepository.save(tied);
+        Review newest = new Review(quiz, "Latest student", 5, "Very helpful");
+        newest.setCreatedAt(timestamp);
+        reviewRepository.save(newest);
+        reviewRepository.save(new Review(createQuiz(true), "Other quiz", 1, "Unrelated"));
+
+        mockMvc.perform(get("/api/quizzes/" + quiz.getId() + "/reviews"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(newest.getId().intValue()))
+                .andExpect(jsonPath("$[0].quizId").value(quiz.getId().intValue()))
+                .andExpect(jsonPath("$[0].nickname").value("Latest student"))
+                .andExpect(jsonPath("$[0].rating").value(5))
+                .andExpect(jsonPath("$[0].comment").value("Very helpful"))
+                .andExpect(jsonPath("$[0].createdAt").exists())
+                .andExpect(jsonPath("$[1].id").value(tied.getId().intValue()))
+                .andExpect(jsonPath("$[2].id").value(older.getId().intValue()));
+    }
+
+    @Test
+    void publishedQuizWithoutReviewsReturnsEmptyArray() throws Exception {
+        mockMvc.perform(get("/api/quizzes/" + createQuiz(true).getId() + "/reviews"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void reviewsOfMissingOrUnpublishedQuizAreNotVisible() throws Exception {
+        Quiz draft = createQuiz(false);
+        reviewRepository.save(new Review(draft, "Student", 3, "Hidden review"));
+        mockMvc.perform(get("/api/quizzes/" + draft.getId() + "/reviews"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/quizzes/999999/reviews"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(get("/api/quizzes/abc/reviews"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

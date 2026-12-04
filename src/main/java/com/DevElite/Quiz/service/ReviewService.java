@@ -1,5 +1,7 @@
 package com.DevElite.Quiz.service;
 
+import java.util.List;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,6 +25,18 @@ public class ReviewService {
     public ReviewService(ReviewRepository reviewRepository, QuizRepository quizRepository) {
         this.reviewRepository = reviewRepository;
         this.quizRepository = quizRepository;
+    }
+
+    /** Returns reviews of a published quiz; missing and unpublished quizzes return 404. */
+    public List<ReviewResponseDto> getReviews(Long quizId) {
+        quizRepository.findById(quizId)
+                .filter(quiz -> Boolean.TRUE.equals(quiz.getIsPublished()))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Quiz not found"));
+
+        return reviewRepository.findByQuizIdOrderByCreatedAtDescIdDesc(quizId).stream()
+                .map(review -> new ReviewResponseDto(review.getId(), quizId, review.getNickname(),
+                        review.getRating(), review.getComment(), review.getCreatedAt()))
+                .toList();
     }
 
     /** Saves a review; 404 when the quiz is missing or unpublished. */

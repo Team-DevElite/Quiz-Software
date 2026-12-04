@@ -1,5 +1,8 @@
 package com.DevElite.Quiz.web;
 
+import java.util.List;
+
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -16,6 +19,7 @@ import com.DevElite.Quiz.web.dto.SpringErrorResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -33,6 +37,22 @@ public class ReviewRestController {
 
     public ReviewRestController(ReviewService reviewService) {
         this.reviewService = reviewService;
+    }
+
+    /** Lists reviews without exposing the quiz entity or its relationships. */
+    @GetMapping
+    @Operation(summary = "View quiz reviews", description = "Returns reviews newest first for a published quiz.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Reviews, or an empty array when there are none",
+                content = @Content(mediaType = "application/json",
+                        array = @ArraySchema(schema = @Schema(implementation = ReviewResponseDto.class)))),
+        @ApiResponse(responseCode = "400", description = "Quiz ID is not a valid integer",
+                content = @Content(schema = @Schema(implementation = SpringErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Quiz does not exist or is not published",
+                content = @Content(schema = @Schema(implementation = SpringErrorResponse.class)))
+    })
+    public List<ReviewResponseDto> getReviews(@PathVariable Long quizId) {
+        return reviewService.getReviews(quizId);
     }
 
     @PostMapping
