@@ -15,7 +15,8 @@ Quizzer is an educational quiz platform developed by **Team DevElite** for cours
 - Manage answer options for questions (view, add, edit, and delete).
 - Student Dashboard (React + TypeScript + Vite) displaying active, published quizzes with live search and filter, plus category browsing (`/categories` and `/categories/:id/quizzes`).
 - Student quiz detail page (`/quizzes/:id`) with questions ordered Easy → Normal → Hard, full-row answer selection, per-question submission, and immediate feedback that locks the question, colors the chosen option and reveals the correct one. A sticky progress bar tracks answered/correct questions, and a score summary links to the results page once every question is answered. Submitted answers are saved in the browser's `localStorage` per quiz, so a refresh keeps answered questions locked; "Start over" or "Retake quiz" clears them (a retake submits new answers, which count toward the aggregate results). The header shows course and category badges, question count and a formatted date; the back link returns to the list the quiz was opened from (main or category). Quiz titles and Take Quiz buttons on both the main quiz list and category quiz list link to this page.
-- Eight REST endpoints for published quizzes, questions, categories, and answer submission, with CORS enabled (`@CrossOrigin(origins = "*")`), validated answer requests, and applicable 400/403/404 responses. Missing and unpublished quiz details/questions return 404; submitting an answer to an unpublished quiz returns 403.
+- Nine REST endpoints for published quizzes, questions, categories, answer submission, and quiz reviews, with CORS enabled (`@CrossOrigin(origins = "*")`), validated answer requests, and applicable 400/403/404 responses. Missing and unpublished quiz details/questions return 404; submitting an answer to an unpublished quiz returns 403.
+- Students can review a quiz from the quiz detail page's "Review this quiz" link, which opens `/quizzes/:id/review` (nickname, 1–5 rating from Useless to Excellent, and a written review, saved through `POST /api/quizzes/{quizId}/reviews`). Viewing, editing and deleting reviews are not implemented.
 - Quiz results page (`/quizzes/:id/results`) with total questions/submissions, per-question correct/wrong counts, and correct percentages (0% for unanswered questions). Results links are available on quiz cards in both quiz lists.
 - SpringDoc OpenAPI documentation and Swagger UI with endpoint summaries, explicit array schemas, and a shared schema describing Spring Boot error responses.
 - Automatic database seeder (`CommandLineRunner`) populating realistic demo quizzes (Scrum Framework, Java Fundamentals, DevOps draft) if the repository is empty on startup.
@@ -83,6 +84,7 @@ erDiagram
     QUIZ |o--o{ QUESTION : "contains (nullable parent FK)"
     QUESTION |o--o{ ANSWER_OPTION : "contains (nullable parent FK)"
     ANSWER_OPTION ||--o{ ANSWER : "receives (1:N)"
+    QUIZ ||--o{ REVIEW : "is reviewed by (1:N)"
 
     CATEGORY {
         Long id PK
@@ -119,6 +121,15 @@ erDiagram
         Long answer_option_id FK "required"
         LocalDateTime answeredAt "required"
     }
+
+    REVIEW {
+        Long id PK
+        Long quiz_id FK "required"
+        String nickname "required, max 50"
+        int rating "1-5"
+        String comment "required, max 1000"
+        LocalDateTime createdAt "required"
+    }
 ```
 
 - **`Category`**: `id` (auto-generated PK), `name` (required, non-null), `description` (optional). Has an inverse `@OneToMany` list of `Quiz` entities annotated with `@JsonIgnore` and **no** cascade delete or orphan removal — quizzes must be explicitly detached before deleting a category.
@@ -127,6 +138,8 @@ erDiagram
 - **`AnswerOption`**: `id` (auto-generated PK), `optionText`, `isCorrect` (defaults to `false`), and parent `question` (`question_id` FK with `@OnDelete(CASCADE)`).
 
 - **`Answer`**: `id` (auto-generated PK), required `answerOption` (`answer_option_id`, `@ManyToOne(optional = false)`), and non-null `answeredAt` (`LocalDateTime`, initialized by the constructor or `@PrePersist`). Many submitted answers can reference one option. `AnswerRepository` provides CRUD persistence; `AnswerService` saves submissions and returns correctness feedback through `AnswerResponseDto`. No student identity or quiz-attempt grouping is stored.
+
+- **`Review`**: `id` (auto-generated PK), required `quiz` (`quiz_id`, `@ManyToOne(optional = false)` with `@OnDelete(CASCADE)`), `nickname` (required, up to 50 characters), `rating` (1–5), `comment` (required, up to 1000 characters) and `createdAt`. Created by `ReviewService` through `POST /api/quizzes/{quizId}/reviews` for published quizzes only; the student only supplies a nickname. Deleting a quiz removes its reviews.
 
 Deleting an answer option removes its submitted answers through the database foreign key’s `@OnDelete(CASCADE)`. Deleting a question or quiz also cascades through its descendants to answers. Category deletion only detaches quizzes; it preserves their questions, options, and answers. The diagram reflects the JPA foreign-key nullability: `Question.quiz` and `AnswerOption.question` permit null at the mapping level, although the teacher creation routes assign their parent. `Answer.answerOption` is required.
 
@@ -178,6 +191,7 @@ The frontend will be available at [http://localhost:5173/](http://localhost:5173
 | `/` | Published quizzes with search; Take Quiz opens the quiz detail page |
 | `/quizzes/:id` | Quiz metadata, ordered questions/options, answer submission with correct-answer reveal, progress bar and score summary |
 | `/quizzes/:id/results` | Aggregate quiz and per-question submission statistics |
+| `/quizzes/:id/review` | "Add a review" form: nickname, 1–5 rating and written review |
 | `/categories` | Categories with links to their quiz lists |
 | `/categories/:id/quizzes` | Category details and published quizzes; Take Quiz opens the selected quiz’s detail page at `/quizzes/:id` |
 | `*` | Not-found page for unmatched routes |
@@ -225,12 +239,13 @@ The REST API documentation is available through Swagger UI.
 | GET | `/api/quizzes/{id}` | 200: quiz ID, name, description, course code, creation date and `category` (`{id, name, description}` or null); 400: invalid ID; 404: missing or unpublished quiz |
 | GET | `/api/quizzes/{id}/questions` | 200: array of questions ordered Easy → Normal → Hard (other values last), with option IDs/text and no correctness flags; 400: invalid ID; 404: missing or unpublished quiz |
 | GET | `/api/quizzes/{id}/results` | 200: array of per-question total/correct/wrong answer counts, including zeros for unanswered questions; 400: invalid ID; 404: missing or unpublished quiz |
+| POST | `/api/quizzes/{quizId}/reviews` | Accept `{"nickname": "...", "rating": 1-5, "comment": "..."}` (nickname required, max 50 characters; comment required, max 1000); 201: saved review ID, quiz ID, nickname, rating, comment and `createdAt`; 400: invalid quiz ID or missing/invalid nickname, rating or comment; 404: missing or unpublished quiz |
 | POST | `/api/answers` | Accept `{"answerOptionId": 1}`; 201: saved answer ID, option ID, question ID, `isCorrect` and `correctAnswerOptionId` (null if no option is marked correct); 400: missing/malformed body or missing/null/invalid option ID; 403: unpublished quiz; 404: missing option |
 | GET | `/api/categories` | 200: array of categories (`id`, `name`, `description`); `[]` when none exist |
 | GET | `/api/categories/{id}` | 200: category object; 400: invalid ID; 404: missing category |
 | GET | `/api/categories/{id}/quizzes` | 200: array of published quizzes in the category, including `[]` when none; 400: invalid ID; 404: missing category |
 
-All eight endpoints allow cross-origin requests through `@CrossOrigin(origins = "*")`. Numeric path IDs must fit a Java `Long`. `POST /api/quizzes` is not implemented.
+All nine endpoints allow cross-origin requests through `@CrossOrigin(origins = "*")`. Numeric path IDs must fit a Java `Long`. `POST /api/quizzes` is not implemented.
 
 OpenAPI JSON is available at `/v3/api-docs`; Swagger UI is at `/swagger-ui/index.html`. Annotations document array item types and the default Spring Boot error body (`timestamp`, `status`, `error`, `path`, and configuration-dependent `message`, `trace`, and validation `errors`). `SpringErrorResponse` is a documentation-only schema; Spring Boot still produces error responses.
 
@@ -260,7 +275,7 @@ On Windows PowerShell:
 java -jar target/Quiz-0.0.1-SNAPSHOT.jar
 ```
 
-The existing integration suite covers application startup, quiz persistence/deletion, entity relationships and cascade deletion, repository queries, quiz/category dashboard routes, category assignment and safe detachment, category REST endpoints, published quiz details/questions, answer submission with correctness and 400/403/404 error cases, and quiz results aggregation including unanswered questions and missing/unpublished quizzes.
+The existing integration suite covers application startup, quiz persistence/deletion, entity relationships and cascade deletion, repository queries, quiz/category dashboard routes, category assignment and safe detachment, category REST endpoints, published quiz details/questions, answer submission with correctness and 400/403/404 error cases, quiz review submission with validation, 404 and cascade-delete cases, and quiz results aggregation including unanswered questions and missing/unpublished quizzes.
 
 Frontend validation (from `frontend/`): `npm run lint` and `npm run build`. The CI workflow runs backend Maven verification on Java 21 and frontend install/lint/build on Node.js 24.
 

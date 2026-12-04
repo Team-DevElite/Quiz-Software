@@ -135,9 +135,9 @@
 
 ## ♻️ Shared Student Frontend Foundation — reuse, don't rebuild (issues #45–#47 & TanStack Query migration)
 The shared routing and API infrastructure are implemented; reuse them for any remaining work:
-- **Routing**: `frontend/src/App.tsx` registers `/` → `QuizListPage`, `/quizzes/:id` → `QuizDetailPage`, `/quizzes/:id/results` → `QuizResultsPage`, `/categories` → `CategoryListPage`, and `/categories/:id/quizzes` → `CategoryQuizListPage`; unmatched paths render `NotFoundPage`.
+- **Routing**: `frontend/src/App.tsx` registers `/` → `QuizListPage`, `/quizzes/:id` → `QuizDetailPage`, `/quizzes/:id/results` → `QuizResultsPage`, `/quizzes/:id/review` → `ReviewPage`, `/categories` → `CategoryListPage`, and `/categories/:id/quizzes` → `CategoryQuizListPage`; unmatched paths render `NotFoundPage`.
 - **Navigation**: `Layout.tsx` provides shared Quizzes/Categories navigation. Both quiz-list pages pass `onTakeQuiz` to navigate to `/quizzes/:id`; quiz cards expose Results links.
-- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers.
+- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers; `reviewService.ts` submits quiz reviews.
 - **Data fetching and caching**: `main.tsx` provides a shared TanStack Query client, skips retries on 4xx responses, and retries transient failures once. Reads use route-specific query keys and abort signals; submissions use `useMutation`. Explicit results-cache invalidation after submission remains pending in Task 13.3a.
 - **UI states**: `PageStates.tsx` supplies loading/error/empty states. Quiz detail and results pages show generic API errors with retry controls, including HTTP 404 responses; browser behavior remains to be manually verified.
 - **Types**: `types.ts` defines `Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, and `QuestionResult`. `AnswerResponse` is defined in `answerService.ts`.
@@ -170,9 +170,15 @@ The shared routing and API infrastructure are implemented; reuse them for any re
   - [x] Audit README against source: document all entities and eight REST endpoints, frontend routes/results, SpringDoc/Swagger, PostgreSQL runtime driver, Rahti environment variables, and local H2 versus PostgreSQL. Remove the outdated missing-driver claim. The requested Developer guide heading hierarchy is not yet present.
 - [ ] **Task 15.3** *(Ex 26–27)*: Push all work to `main`, create GitHub Release tag `sprint2` titled `"Sprint 2"`, verify realistic demo data, and prepare Sprint Review presentation before Tue 1.12. 23:59.
 
+---
+
+## Milestone 16: Student Quiz Reviews
+- [x] **Task 16.1** *(story: "As a student, I want to review a quiz so that I can share my thoughts about the quiz with others")*: Add `Review` entity/`ReviewRepository`, validated `CreateReviewDto` (nickname, rating, comment)/`ReviewResponseDto`, `ReviewService` and `ReviewRestController` (`POST /api/quizzes/{quizId}/reviews`: 201 / 400 / 404 for missing or unpublished quizzes), plus `reviewService.ts` and a `ReviewPage` at `/quizzes/:id/review` (nickname, 1–5 labeled rating, review; linked from `QuizDetailPage`). Covered by `ReviewRestControllerTests`. Viewing, editing and deleting reviews are intentionally out of scope (handled as separate stories by teammates).
+  - Verification for Task 16.1: Java 21 `./mvnw test` passed (55 tests, including 9 in `ReviewRestControllerTests`); frontend `npm run lint` and `npm run build` passed.
+
 ## Verified local checks
 
-- [x] Backend `./mvnw test`: 43 tests passed, zero failures/errors (latest integration verification on 1 December 2026).
+- [x] Backend `./mvnw test`: 55 tests passed, zero failures/errors (latest verification on 4 December 2026, including the quiz review tests).
 - [x] Frontend `npm run lint` and `npm run build`: passed.
 - [x] Repeat 34 REST HTTP/schema checks plus seven results scenarios against an isolated local in-memory H2 database: passed. Results cases cover unanswered questions, updated correct/wrong counts, invalid/overflow IDs, missing/unpublished quizzes, and empty quizzes.
 - [x] Verify explicit results array/error schemas in generated OpenAPI and confirm general results styles are outside the 768px mobile media query. CSS parsing and whitespace checks passed.
