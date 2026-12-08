@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -16,6 +17,7 @@ import com.DevElite.Quiz.service.ReviewService;
 import com.DevElite.Quiz.web.dto.CreateReviewDto;
 import com.DevElite.Quiz.web.dto.ReviewResponseDto;
 import com.DevElite.Quiz.web.dto.SpringErrorResponse;
+import com.DevElite.Quiz.web.dto.UpdateReviewDto;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -26,7 +28,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-/** Student REST endpoint for reviewing a quiz. */
+/** Student REST endpoints for listing, creating, and editing quiz reviews. */
 @RestController
 @RequestMapping("/api/quizzes/{quizId}/reviews")
 @CrossOrigin(origins = "*")
@@ -77,5 +79,35 @@ public class ReviewRestController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(reviewService.createReview(quizId, request));
+    }
+
+    /**
+     * Updates an existing student review belonging to a published quiz (Issue #51).
+     *
+     * @param quizId identifier of the published quiz
+     * @param reviewId identifier of the review to edit
+     * @param request validated updated nickname, rating, and comment
+     * @return updated review DTO
+     */
+    @PutMapping("/{reviewId}")
+    @Operation(summary = "Update a quiz review",
+            description = "Updates the nickname, 1-5 rating and written comment of an existing review for a published quiz. "
+                    + "Missing or unpublished quizzes and missing or mismatched reviews return 404.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "200", description = "Review updated successfully",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = ReviewResponseDto.class))),
+        @ApiResponse(responseCode = "400", description = "Quiz ID or review ID is not a valid integer, or nickname/rating/comment is missing or invalid",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = SpringErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Quiz does not exist or is not published, or review does not exist for this quiz",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = SpringErrorResponse.class)))
+    })
+    public ReviewResponseDto updateReview(
+            @PathVariable Long quizId,
+            @PathVariable Long reviewId,
+            @Valid @RequestBody UpdateReviewDto request) {
+        return reviewService.updateReview(quizId, reviewId, request);
     }
 }

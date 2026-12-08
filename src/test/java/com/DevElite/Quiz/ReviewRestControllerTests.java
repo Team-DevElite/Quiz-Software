@@ -1,8 +1,9 @@
 package com.DevElite.Quiz;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import java.time.LocalDateTime;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -38,6 +39,13 @@ class ReviewRestControllerTests {
 
     private void postReview(Long quizId, String body, int expectedStatus) throws Exception {
         mockMvc.perform(post("/api/quizzes/" + quizId + "/reviews")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+                .andExpect(status().is(expectedStatus));
+    }
+
+    private void putReview(Long quizId, Long reviewId, String body, int expectedStatus) throws Exception {
+        mockMvc.perform(put("/api/quizzes/" + quizId + "/reviews/" + reviewId)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body))
                 .andExpect(status().is(expectedStatus));
@@ -196,5 +204,117 @@ class ReviewRestControllerTests {
         entityManager.flush();
 
         assertEquals(0L, reviewRepository.count());
+    }
+
+    @Test
+    void updatesExistingReviewForPublishedQuizAndPreservesCreatedAt() throws Exception {
+        Quiz quiz = createQuiz(true);
+        LocalDateTime originalCreatedAt = LocalDateTime.of(2026, 12, 4, 10, 30);
+        Review review = new Review(quiz, "InitialName", 2, "Initial comment");
+        review.setCreatedAt(originalCreatedAt);
+        review = reviewRepository.save(review);
+
+        mockMvc.perform(put("/api/quizzes/" + quiz.getId() + "/reviews/" + review.getId())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"nickname\":\"  UpdatedName  \",\"rating\":5,\"comment\":\"  Updated review text  \"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(review.getId().intValue()))
+                .andExpect(jsonPath("$.quizId").value(quiz.getId().intValue()))
+                .andExpect(jsonPath("$.nickname").value("UpdatedName"))
+                .andExpect(jsonPath("$.rating").value(5))
+                .andExpect(jsonPath("$.comment").value("Updated review text"))
+                .andExpect(jsonPath("$.createdAt").value("2026-12-04T10:30:00"));
+
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(1, reviewRepository.findByQuizId(quiz.getId()).size());
+        Review reloaded = reviewRepository.findById(review.getId()).orElseThrow();
+        assertEquals("UpdatedName", reloaded.getNickname());
+        assertEquals(5, reloaded.getRating());
+        assertEquals("Updated review text", reloaded.getComment());
+        assertEquals(originalCreatedAt, reloaded.getCreatedAt());
+
+        mockMvc.perform(get("/api/quizzes/" + quiz.getId() + "/reviews"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].nickname").value("UpdatedName"))
+                .andExpect(jsonPath("$[0].rating").value(5))
+                .andExpect(jsonPath("$[0].comment").value("Updated review text"));
+    }
+
+    @Test
+    void updateRejectsInvalidNicknameRatingOrComment() throws Exception {
+        Quiz quiz = createQuiz(true);
+        Review review = reviewRepository.save(new Review(quiz, "Original", 4, "Original comment"));
+
+        putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"rating\":0,\"comment\":\"Good\"}", 400);
+        putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"rating\":6,\"comment\":\"Good\"}", 400);
+        putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"comment\":\"Good\"}", 400);
+        putReview(quiz.getId(), review.getId(), "{\"nickname\":\"   \",\"rating\":3,\"comment\":\"Good\"}", 400);
+        putReview(quiz.getId(), review.getId(), "{\"rating\":3,\"comment\":\"Good\"}", 400);
+        putReview(quiz.getId(), review.getId(),
+                "{\"nickname\":\"" + "n".repeat(51) + "\",\"rating\":3,\"comment\":\"Good\"}", 400);
+        putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"rating\":3,\"comment\":\"   \"}", 400);
+        putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"rating\":3}", 400);
+        putReview(quiz.getId(), review.getId(),
+                "{\"nickname\":\"Valid\",\"rating\":3,\"comment\":\"" + "x".repeat(1001) + "\"}", 400);
+        putReview(quiz.getId(), review.getId(), "{bad json", 400);
+
+        Review unchanged = reviewRepository.findById(review.getId()).orElseThrow();
+        assertEquals("Original", unchanged.getNickname());
+        assertEquals(4, unchanged.getRating());
+        assertEquals("Original comment", unchanged.getComment());
+    }
+
+    @Test
+    void updateReturnsNotFoundForMissingOrUnpublishedQuizOrMismatchedReview() throws Exception {
+        Quiz publishedA = createQuiz(true);
+        Quiz publishedB = createQuiz(true);
+        Quiz draft = createQuiz(false);
+
+        Review reviewOnB = reviewRepository.save(new Review(publishedB, "StudentB", 4, "On quiz B"));
+        Review reviewOnDraft = reviewRepository.save(new Review(draft, "DraftStudent", 3, "On draft"));
+        String validBody = "{\"nickname\":\"Edited\",\"rating\":5,\"comment\":\"Edited text\"}";
+
+        putReview(999999L, reviewOnB.getId(), validBody, 404);
+        putReview(draft.getId(), reviewOnDraft.getId(), validBody, 404);
+        putReview(publishedA.getId(), 999999L, validBody, 404);
+        putReview(publishedA.getId(), reviewOnB.getId(), validBody, 404);
+
+        Review reloadedB = reviewRepository.findById(reviewOnB.getId()).orElseThrow();
+        assertEquals("StudentB", reloadedB.getNickname());
+        assertEquals(4, reloadedB.getRating());
+        assertEquals("On quiz B", reloadedB.getComment());
+
+        Review reloadedDraft = reviewRepository.findById(reviewOnDraft.getId()).orElseThrow();
+        assertEquals("DraftStudent", reloadedDraft.getNickname());
+        assertEquals(3, reloadedDraft.getRating());
+        assertEquals("On draft", reloadedDraft.getComment());
+    }
+
+    @Test
+    void updateReturnsBadRequestForInvalidPathIds() throws Exception {
+        Quiz quiz = createQuiz(true);
+        String validBody = "{\"nickname\":\"Edited\",\"rating\":5,\"comment\":\"Edited text\"}";
+
+        mockMvc.perform(put("/api/quizzes/abc/reviews/1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validBody))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(put("/api/quizzes/" + quiz.getId() + "/reviews/abc")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validBody))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void documentsReviewUpdateOperationInOpenApi() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].put.responses['200']").exists())
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].put.responses['400']").exists())
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].put.responses['404']").exists());
     }
 }
