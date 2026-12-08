@@ -1,3 +1,46 @@
+# Release Notes — Sprint 2 (`sprint2`)
+
+- **Release Tag:** `sprint2`
+- **Team:** DevElite (Samir B K, Prastab Parajuli, Toluwalase Ayoola, Sakibul Islam)
+- **Course:** Software Development Project (SOF005AS3AE)
+- **Date:** December 2026
+
+---
+
+## 🚀 Live Deployments
+
+- **Teacher Dashboard (CSC Rahti Cloud):** [https://quiz-software-soft-dev-proj.2.rahtiapp.fi/](https://quiz-software-soft-dev-proj.2.rahtiapp.fi/)
+- **Student Dashboard (Render):** [https://quizzer-653j.onrender.com/](https://quizzer-653j.onrender.com/)
+- **Swagger API Documentation:** [https://quiz-software-soft-dev-proj.2.rahtiapp.fi/swagger-ui/index.html](https://quiz-software-soft-dev-proj.2.rahtiapp.fi/swagger-ui/index.html)
+- **OpenAPI Specification:** [https://quiz-software-soft-dev-proj.2.rahtiapp.fi/v3/api-docs](https://quiz-software-soft-dev-proj.2.rahtiapp.fi/v3/api-docs)
+
+---
+
+## 📦 What's New in Sprint 2
+
+### 1. Teacher Dashboard — Category Management
+- Create, list, and delete quiz categories (`/categories`, `/categories/add`, `/categories/delete/{id}`) with confirmation dialog and safe transactional quiz detachment (`quiz.setCategory(null)`).
+- Assign or clear categories on quizzes in both Add Quiz and Edit Quiz forms and display category badges in the quiz list.
+- Added teacher navigation bar between **Quizzes** and **Categories**.
+
+### 2. Student REST API & OpenAPI / Swagger Documentation
+- Added eight Sprint 2 REST endpoints with CORS (`@CrossOrigin(origins = "*")`), DTO validation, and published-only visibility:
+  - `GET /api/categories`, `GET /api/categories/{id}`, `GET /api/categories/{id}/quizzes`
+  - `GET /api/quizzes`, `GET /api/quizzes/{id}`, `GET /api/quizzes/{id}/questions` (ordered `Easy` → `Normal` → `Hard`, excluding `isCorrect`), `GET /api/quizzes/{id}/results`
+  - `POST /api/answers` (`201 Created` with correctness feedback and `correctAnswerOptionId`; `400`/`403`/`404` error handling)
+- Documented all endpoints with SpringDoc OpenAPI `2.8.15` and Swagger UI (grouped under `Categories`, `Quizzes`, and `Answers`, with explicit array schemas and `SpringErrorResponse`).
+
+### 3. Student Dashboard (React 19 + TypeScript + Vite + React Router + TanStack Query)
+- Multi-page SPA navigation (`Quizzes`, `Categories`, `/categories/:id/quizzes`, `/quizzes/:id`, `/quizzes/:id/results`).
+- Redesigned quiz-taking experience with per-question submission, immediate inline correctness feedback, correct-option reveal, sticky progress bar, `localStorage` persistence, and score summary.
+- Aggregate quiz results page showing total questions, total submissions, and per-question correct/wrong counts and percentages (guarded against zero submissions).
+
+### 4. Verification & Deployment
+- Backend deployed to CSC Rahti (PostgreSQL profile) and Student frontend deployed to Render (`/* → /index.html` SPA rewrite).
+- Backend automated test suite, frontend ESLint/production build, and live Swagger & results endpoints verified.
+
+---
+
 # Release Notes — Sprint 1 (`sprint1`)
 
 **Release Version:** `v1.0.0-sprint1`  

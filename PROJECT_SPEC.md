@@ -8,7 +8,7 @@ This document defines the high-level product vision, domain data contracts, Enti
 
 Quizzer is an educational quiz management and delivery platform built for universities and schools.
 - **For Teachers**: An administrative dashboard to organize quizzes into categories (create, list, and delete categories), create and curate course quizzes assigned to categories, formulate challenging questions with customizable difficulty, configure multiple-choice answer options, control quiz publication, and inspect quiz results.
-- **For Students**: A streamlined, multi-page portal to browse published quizzes and categories, view quiz questions ordered from `Easy` to `Hard`, answer questions with immediate correctness feedback, and inspect aggregated per-question quiz results.
+- **For Students**: A streamlined, multi-page portal to browse published quizzes and categories, view quiz questions ordered from `Easy` to `Hard`, answer questions with immediate correctness feedback, inspect aggregated per-question quiz results, and write and read quiz reviews.
 
 ---
 
@@ -18,12 +18,15 @@ Quizzer is an educational quiz management and delivery platform built for univer
 
 **Quiz answering and results:** `Answer` persistence, `POST /api/answers`, published quiz details/questions, and `GET /api/quizzes/{id}/results` are implemented. The student quiz detail page submits answers with immediate correctness feedback, reveals the correct option after each submission, tracks progress, and shows a score summary when every question is answered. `/quizzes/:id/results` displays aggregate counts, includes unanswered questions, and guards percentages against zero submissions. Quiz cards expose Results links, and Take Quiz navigates from both the main and category lists. Swagger documents the results array and applicable 400/404 error bodies. Counts aggregate all submissions rather than individual student attempts.
 
+**Quiz reviews (Sprint 3):** `Review` entity/repository persistence, `GET /api/quizzes/{quizId}/reviews` (newest first, ID descending on ties), and `POST /api/quizzes/{quizId}/reviews` (validated nickname, 1–5 rating, and comment; published quizzes only) are implemented. Students can submit reviews at `/quizzes/:id/review`, read reviews in the `#quiz-reviews` section on `/quizzes/:id`, and jump directly to reviews via the `See Reviews` button on quiz cards. Editing reviews (Issue `#51`, assigned to `@A2p3kt`) and deleting reviews (Issue `#50`, assigned to `@sakibul2024`) are active Sprint 3 stories.
+
 ```mermaid
 erDiagram
-    CATEGORY ||--o{ QUIZ : "categorizes (1:N)"
+    CATEGORY |o--o{ QUIZ : "categorizes (0..1:N)"
     QUIZ ||--o{ QUESTION : "contains (1:N)"
     QUESTION ||--o{ ANSWER_OPTION : "contains (1:N)"
     ANSWER_OPTION ||--o{ ANSWER : "selected in (1:N)"
+    QUIZ ||--o{ REVIEW : "is reviewed by (1:N)"
 
     CATEGORY {
         Long id PK "Primary Key (Auto-increment)"
@@ -60,6 +63,15 @@ erDiagram
         Long answer_option_id FK "References ANSWER_OPTION(id)"
         LocalDateTime answeredAt "Timestamp submitted"
     }
+
+    REVIEW {
+        Long id PK "Primary Key (Auto-increment)"
+        Long quiz_id FK "References QUIZ(id), required"
+        String nickname "Student nickname (required, max 50)"
+        int rating "Rating 1-5"
+        String comment "Written review (required, max 1000)"
+        LocalDateTime createdAt "Timestamp created"
+    }
 ```
 
 ### Detailed Field Specifications
@@ -85,7 +97,7 @@ erDiagram
 - `questionText` (String, required): The prompt (e.g., *"What is the primary purpose of the Retrospective event?"*).
 - `difficulty` (String, required): Allowed values: `"Easy"`, `"Normal"`, `"Hard"`. Default: `"Normal"`.
 - `quiz` (Quiz, required): `@ManyToOne` with `@JoinColumn(name = "quiz_id")` and `@OnDelete(action = OnDeleteAction.CASCADE)` referencing parent `Quiz`.
-- `answerOptions` (List<AnswerOption>): `@OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)`. While `Quiz.questions` keeps `@JsonIgnore`, `GET /api/quizzes/{id}/questions` exposes nested `answerOptions` using `@JsonManagedReference` / `@JsonBackReference` (per Exercise 11) or dedicated response DTOs.
+- `answerOptions` (List<AnswerOption>): `@OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true)` with `@JsonIgnore` on the entity. `GET /api/quizzes/{id}/questions` exposes nested options through dedicated `QuestionDto` and `AnswerOptionDto` records so `isCorrect` is never leaked before answer submission.
 
 #### `AnswerOption`
 - `id` (Long, Primary Key, Identity): Unique identifier.
@@ -97,6 +109,14 @@ erDiagram
 - `id` (Long, Primary Key, Identity): Unique identifier for a student answer submission.
 - `answerOption` (AnswerOption, required): `@ManyToOne` with `@JoinColumn(name = "answer_option_id", nullable = false)` and `@OnDelete(action = OnDeleteAction.CASCADE)` so teacher deletion of a quiz, question, or option cascades cleanly without foreign-key violations.
 - `answeredAt` (LocalDateTime): Timestamp recorded when the answer is submitted, defaulting to `LocalDateTime.now()`.
+
+#### `Review`
+- `id` (Long, Primary Key, Identity): Unique identifier for a student quiz review.
+- `nickname` (String, required, max 50): Display name chosen by the student (`@Column(nullable = false, length = 50)`).
+- `rating` (int, required, 1–5): Student rating from `1` (*Useless*) to `5` (*Excellent*) (`@Column(nullable = false)`).
+- `comment` (String, required, max 1000): Free-text review (`@Column(nullable = false, length = 1000)`).
+- `createdAt` (LocalDateTime, required): Timestamp recorded when the review is created (initialized in constructor / `@PrePersist`).
+- `quiz` (Quiz, required): `@ManyToOne(optional = false)` with `@JoinColumn(name = "quiz_id", nullable = false)` and `@OnDelete(action = OnDeleteAction.CASCADE)` so deleting a quiz removes its reviews.
 
 ---
 
@@ -111,7 +131,7 @@ erDiagram
 | **POST** | `/quizzes/add` | `QuizController.saveQuiz()` | Processes form submission, persists quiz with selected category and creation date, redirects to `/quizzes`. |
 | **GET** | `/quizzes/edit/{id}` | `QuizController.showEditQuizForm()` | Renders form pre-populated with quiz details and category dropdown (`edit-quiz.html`). |
 | **POST** | `/quizzes/edit/{id}` | `QuizController.updateQuiz()` | Saves updated quiz attributes including category assignment, redirects to `/quizzes`. |
-| **GET** | `/quizzes/delete/{id}` | `QuizController.deleteQuiz()` | Cascades deletion of quiz and its child questions/options/answers, redirects to `/quizzes`. |
+| **GET** | `/quizzes/delete/{id}` | `QuizController.deleteQuiz()` | Cascades deletion of quiz and its child questions/options/answers/reviews, redirects to `/quizzes`. |
 | **GET** | `/quizzes/{quizId}/questions` | `QuestionController.listQuestions()` | Renders questions belonging to a specific quiz (`questions.html`). |
 | **GET** | `/quizzes/{quizId}/questions/add` | `QuestionController.showAddQuestionForm()` | Form to add question to quiz (`add-question.html`). |
 | **POST** | `/quizzes/{quizId}/questions/add` | `QuestionController.saveQuestion()` | Saves question linked to quiz, redirects to `/quizzes/{quizId}/questions`. |
@@ -137,18 +157,20 @@ All REST endpoints follow consistent conventions:
   - Both `application.properties` and `application-rahti.properties` set `server.error.include-message=always` so error messages are included in JSON error payloads.
 - **OpenAPI / Swagger Documentation**:
   - Generated via `springdoc-openapi-starter-webmvc-ui:2.8.15` at `/swagger-ui/index.html` and `/v3/api-docs`.
-  - Controllers and methods are documented using `@Tag` (`Quizzes`, `Categories`, `Answers`), `@Operation`, and `@ApiResponses`/`@ApiResponse` (with unique `responseCode` entries per `@ApiResponses`).
+  - Controllers and methods are documented using `@Tag` (`Quizzes`, `Categories`, `Answers`, `Reviews`), `@Operation`, and `@ApiResponses`/`@ApiResponse` (with unique `responseCode` entries per `@ApiResponses`).
 
 | HTTP Verb | Path | Status Codes | Description |
 |---|---|---|---|
 | **GET** | `/api/quizzes` | `200 OK` | Returns only quizzes where `isPublished == true`, including their `category`. |
-| **GET** | `/api/quizzes/{id}` | `200 OK`, `404 Not Found` | Returns a single quiz by ID (Exercise 10), including its `category` (`{id, name, description}` or `null`). Returns `404` if the quiz ID does not exist. |
-| **GET** | `/api/quizzes/{id}/questions` | `200 OK`, `404 Not Found` | Returns the quiz's questions with nested `answerOptions`, ordered `Easy` → `Normal` → `Hard` (Exercise 11). Returns `404` if the quiz ID does not exist. |
-| **GET** | `/api/quizzes/{id}/results` | `200 OK`, `404 Not Found` | Returns per-question aggregated answer results (`QuestionResultDto[]`, including questions with 0 answers) (Exercise 13). Returns `404` if the quiz ID does not exist. |
-| **POST** | `/api/answers` | `201 Created`, `400 Bad Request`, `404 Not Found` | Submits an answer for an answer option (`CreateAnswerDto`: `{ "answerOptionId": 1 }`) and persists it (Exercise 12). Error cases: null/missing `answerOptionId` (`400`), nonexistent `answerOptionId` (`404`), parent quiz not published (`400`/`403`). |
+| **GET** | `/api/quizzes/{id}` | `200 OK`, `400 Bad Request`, `404 Not Found` | Returns a single published quiz by ID (`QuizDto`), including its `category` (`{id, name, description}` or `null`). Returns `400` for invalid IDs and `404` if the quiz is missing or unpublished. |
+| **GET** | `/api/quizzes/{id}/questions` | `200 OK`, `400 Bad Request`, `404 Not Found` | Returns the published quiz's questions with nested `AnswerOptionDto` options (IDs and text only, omitting `isCorrect`), ordered `Easy` → `Normal` → `Hard`. Returns `400` for invalid IDs and `404` if missing or unpublished. |
+| **GET** | `/api/quizzes/{id}/results` | `200 OK`, `400 Bad Request`, `404 Not Found` | Returns per-question aggregated answer results (`QuestionResultDto[]`, including questions with 0 answers). Returns `400` for invalid IDs and `404` if the quiz is missing or unpublished. |
+| **GET** | `/api/quizzes/{quizId}/reviews` | `200 OK`, `400 Bad Request`, `404 Not Found` | Returns reviews for a published quiz (`ReviewResponseDto[]`) ordered newest first (`createdAt` desc, `id` desc). Returns `[]` when no reviews exist, `400` for invalid IDs, and `404` if the quiz is missing or unpublished. |
+| **POST** | `/api/quizzes/{quizId}/reviews` | `201 Created`, `400 Bad Request`, `404 Not Found` | Submits a quiz review (`CreateReviewDto`: `nickname`, `rating` 1–5, `comment`) for a published quiz. Returns `400` on validation errors or invalid IDs, and `404` if the quiz is missing or unpublished. |
+| **POST** | `/api/answers` | `201 Created`, `400 Bad Request`, `403 Forbidden`, `404 Not Found` | Submits an answer for an answer option (`CreateAnswerDto`: `{ "answerOptionId": 1 }`) and persists it. Error cases: null/missing/invalid `answerOptionId` (`400`), parent quiz not published (`403`), nonexistent `answerOptionId` (`404`). |
 | **GET** | `/api/categories` | `200 OK` | Returns all added categories (Exercise 14). |
-| **GET** | `/api/categories/{id}` | `200 OK`, `404 Not Found` | Returns a single category by ID (Exercise 15). Returns `404` if the category ID does not exist. |
-| **GET** | `/api/categories/{id}/quizzes` | `200 OK`, `404 Not Found` | Returns only published quizzes belonging to the specified category (Exercise 16). Returns `404` if the category ID does not exist. |
+| **GET** | `/api/categories/{id}` | `200 OK`, `400 Bad Request`, `404 Not Found` | Returns a single category by ID (Exercise 15). Returns `400` for invalid IDs and `404` if the category does not exist. |
+| **GET** | `/api/categories/{id}/quizzes` | `200 OK`, `400 Bad Request`, `404 Not Found` | Returns only published quizzes belonging to the specified category (Exercise 16). Returns `400` for invalid IDs and `404` if the category does not exist. |
 
 #### Sample JSON Payloads
 
@@ -202,17 +224,39 @@ All REST endpoints follow consistent conventions:
 ]
 ```
 
+**`POST /api/quizzes/{quizId}/reviews` & `GET /api/quizzes/{quizId}/reviews` (`CreateReviewDto` / `ReviewResponseDto`)**
+```json
+// Request (POST)
+{
+  "nickname": "Ada",
+  "rating": 5,
+  "comment": "Clear and helpful questions!"
+}
+
+// Response (201 Created; GET returns an array of these newest first)
+{
+  "id": 7,
+  "quizId": 1,
+  "nickname": "Ada",
+  "rating": 5,
+  "comment": "Clear and helpful questions!",
+  "createdAt": "2026-12-04T12:30:00"
+}
+```
+
 ### 3.3 Student Frontend Routes (React SPA)
 
 The Student Dashboard (`frontend/`) uses `react-router-dom` with a shared top navigation menu (**Quizzes** and **Categories**):
 
 | Path | View / Component | Description |
 |---|---|---|
-| `/` | Quiz List | Displays published quizzes (name as a link to `/quizzes/:id`, description, course code, category, date added) and a **Results** link (`/quizzes/:id/results`) next to each quiz. |
-| `/quizzes/:id` | Quiz Page | Displays quiz name, description, and questions sorted `Easy` → `Normal` → `Hard` with selectable answer options, submit button, and an immediate feedback dialog (e.g., `"That is correct, good job!"` / `"That is not correct, try again"`). |
-| `/quizzes/:id/results` | Quiz Results Page | Displays quiz total questions and total answers, plus each question's text, difficulty level, total answers, correct answer percentage, correct answers count, and wrong answers count. |
-| `/categories` | Category List | Displays all added categories (accessible from the navigation menu) with category names linking to `/categories/:id/quizzes`. |
-| `/categories/:id/quizzes` | Category Quizzes Page | Displays the selected category's name and description along with all published quizzes belonging to that category. |
+| `/` | `QuizListPage` | Displays published quizzes with live search, course/category badges, date added, and **See Reviews** (`/quizzes/:id#quiz-reviews`), **Results** (`/quizzes/:id/results`), and **Take Quiz** (`/quizzes/:id`) links. |
+| `/quizzes/:id` | `QuizDetailPage` | Displays quiz metadata badges, a **Review this quiz** link, the **Student reviews** section (`#quiz-reviews`), a sticky progress bar, questions sorted `Easy` → `Normal` → `Hard` with per-question submission, immediate inline correctness feedback and correct-option reveal, `localStorage` persistence, and an end-of-quiz score summary. |
+| `/quizzes/:id/results` | `QuizResultsPage` | Displays quiz total questions and total answers, plus each question's text, difficulty level, total answers, correct answer percentage, correct answers count, and wrong answers count. |
+| `/quizzes/:id/review` | `ReviewPage` | Displays the "Add a review" form (nickname max 50 chars, 1–5 labeled rating from *Useless* to *Excellent*, and comment max 1000 chars) and invalidates the quiz's cached reviews after submission. |
+| `/categories` | `CategoryListPage` | Displays all added categories (accessible from the navigation menu) with category names linking to `/categories/:id/quizzes`. |
+| `/categories/:id/quizzes` | `CategoryQuizListPage` | Displays the selected category's name and description along with all published quizzes belonging to that category (including **See Reviews**, **Results**, and **Take Quiz** links). |
+| `*` | `NotFoundPage` | Displays a not-found page for unmatched SPA paths. |
 
 ---
 
@@ -258,7 +302,7 @@ The Product Owner defined the following implementation priority for Sprint 1:
 
 ---
 
-### Sprint 2 (Active — Deadline: Tuesday 1.12. at 23:59)
+### Sprint 2 (Completed)
 
 #### Epic 5: Teacher Category Management
 - **S2-US1 (Exercise 5)**: *As a teacher, I want to add a category so that I can categorize quizzes.*
@@ -286,7 +330,14 @@ The Product Owner defined the following implementation priority for Sprint 1:
 - **S2-US10 (Exercises 15, 16, 23)**: *As a student, I want to see a list of quizzes of a category so that I can browse the quizzes in a category.*
   - **Acceptance Criteria**: Backend exposes `GET /api/categories/{id}` and `GET /api/categories/{id}/quizzes` returning only published quizzes of that category (`404` if category does not exist). Frontend page `/categories/:id/quizzes` displays the category details and its published quizzes with links to take each quiz and view its results.
 
-### Student story: View quiz reviews
-As a student, I want to see the reviews of a quiz so that I can learn what others think about the quiz.
+---
 
-The quiz detail page shows reviewer nicknames, ratings out of 5, comments and dates, newest first. Loading, retryable errors and an empty state are supported. `GET /api/quizzes/{quizId}/reviews` returns review DTOs ordered by creation time descending, then ID descending. Only published quizzes are accessible; missing or unpublished quizzes return 404, malformed IDs return 400, and quizzes without reviews return an empty array. Submitting a review invalidates the cached review list.
+### Sprint 3 (Active)
+
+#### Epic 8: Student Quiz Reviews
+- **S3-US1 (Issue #48 — Completed, `@Prastab-Parajuli`)**: *As a student, I want to review a quiz so that I can share my thoughts about the quiz with others.*
+  - **Implemented**: `Review` entity & `ReviewRepository`, `POST /api/quizzes/{quizId}/reviews` (`201 Created`, `400` on validation/ID errors, `404` on missing/unpublished quizzes), and `ReviewPage` at `/quizzes/:id/review` linked from `QuizDetailPage`.
+- **S3-US2 (Issue #49 — Completed, `@Samir-BK`)**: *As a student, I want to see the reviews of a quiz so that I can learn what others think about the quiz.*
+  - **Implemented**: `GET /api/quizzes/{quizId}/reviews` returning `ReviewResponseDto[]` ordered newest first (`createdAt` desc, `id` desc; `[]` when empty; `400`/`404` for invalid/missing/unpublished quizzes), `QuizReviews` section on `/quizzes/:id` with loading/retry/empty states, cache invalidation on new review submission, and `See Reviews` links on quiz cards scrolling smoothly to `#quiz-reviews`.
+- **S3-US3 (Issue #50 — Open, `@sakibul2024`)**: *As a student, I want to delete a review so that I can get rid of reviews I don’t need.*
+- **S3-US4 (Issue #51 — Open, `@A2p3kt`)**: *As a student, I want to edit a review so that I can change its information.*
