@@ -47,7 +47,8 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<T>
 
 
 
-export async function postJson<T, B>(
+async function sendJson<T, B>(
+  method: 'POST' | 'PUT',
   path: string,
   body: B,
 ): Promise<T> {
@@ -55,7 +56,7 @@ export async function postJson<T, B>(
 
   try {
     response = await fetch(`${BACKEND_URL}${path}`, {
-      method: 'POST',
+      method,
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
@@ -76,4 +77,26 @@ export async function postJson<T, B>(
   }
 
   return (await response.json()) as T;
+}
+
+/**
+ * POSTs JSON to `${BACKEND_URL}${path}` and parses the JSON response.
+ * @throws ApiError on network failure or a non-2xx response
+ */
+export function postJson<T, B>(
+  path: string,
+  body: B,
+): Promise<T> {
+  return sendJson<T, B>('POST', path, body);
+}
+
+/**
+ * PUTs JSON to `${BACKEND_URL}${path}` and parses the JSON response.
+ * @throws ApiError on network failure or a non-2xx response
+ */
+export function putJson<T, B>(
+  path: string,
+  body: B,
+): Promise<T> {
+  return sendJson<T, B>('PUT', path, body);
 }

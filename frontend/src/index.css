@@ -158,3 +158,37 @@ body {
 }
 .review-card h4 { margin: 0; color: var(--text-h); }
 .review-comment { white-space: pre-wrap; }
+.review-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.review-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-edit-review {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.review-edit-form {
+  margin-top: 0.25rem;
+}
+.review-edit-title {
+  margin: 0 0 0.85rem;
+  font-size: 1rem;
+  color: var(--text-h);
+}
+.review-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0.25rem;
+}
+.review-edit-form .answer-error {
+  margin-top: 0.75rem;
+}

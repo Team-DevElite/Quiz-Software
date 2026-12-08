@@ -1,7 +1,14 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
-import { getQuizReviews } from '../services/reviewService.ts';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  getQuizReviews,
+  MAX_NICKNAME_LENGTH,
+  MAX_REVIEW_COMMENT_LENGTH,
+  RATING_OPTIONS,
+  updateReview,
+  type ReviewResponse,
+} from '../services/reviewService.ts';
 import { formatDate } from '../utils/format.ts';
 import { ErrorState, LoadingState } from './PageStates.tsx';
 
@@ -9,6 +16,7 @@ import { ErrorState, LoadingState } from './PageStates.tsx';
 export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: boolean }) {
   const sectionRef = useRef<HTMLElement>(null);
   const { hash } = useLocation();
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const reviewsQuery = useQuery({
     queryKey: ['quiz', quizId, 'reviews'],
@@ -48,9 +56,36 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
               {reviewsQuery.data.map((review) => (
                 <li key={review.id} className="review-card">
                   <article>
-                    <h4>{review.nickname}</h4>
-                    <p>Rating: <strong>{review.rating} / 5</strong> · <time dateTime={review.createdAt}>{formatDate(review.createdAt.slice(0, 10))}</time></p>
-                    <p className="review-comment">{review.comment}</p>
+                    {editingId === review.id ? (
+                      <ReviewEditForm
+                        key={review.id}
+                        quizId={quizId}
+                        review={review}
+                        onCancel={() => setEditingId(null)}
+                        onSaved={() => setEditingId(null)}
+                      />
+                    ) : (
+                      <>
+                        <div className="review-card-header">
+                          <h4>{review.nickname}</h4>
+                          <div className="review-card-actions">
+                            <button
+                              type="button"
+                              className="btn-secondary btn-edit-review"
+                              onClick={() => setEditingId(review.id)}
+                              aria-label={`Edit review by ${review.nickname}`}
+                            >
+                              Edit
+                            </button>
+                          </div>
+                        </div>
+                        <p>
+                          Rating: <strong>{review.rating} / 5</strong> ·{' '}
+                          <time dateTime={review.createdAt}>{formatDate(review.createdAt.slice(0, 10))}</time>
+                        </p>
+                        <p className="review-comment">{review.comment}</p>
+                      </>
+                    )}
                   </article>
                 </li>
               ))}
@@ -59,5 +94,135 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
         )
       )}
     </section>
+  );
+}
+
+/** Inline form mounted when editing a review card; initializes from props without effects. */
+function ReviewEditForm({
+  quizId,
+  review,
+  onCancel,
+  onSaved,
+}: {
+  quizId: number;
+  review: ReviewResponse;
+  onCancel: () => void;
+  onSaved: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [nickname, setNickname] = useState(review.nickname);
+  const [rating, setRating] = useState(review.rating);
+  const [comment, setComment] = useState(review.comment);
+
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      updateReview(quizId, review.id, {
+        nickname: nickname.trim(),
+        rating,
+        comment: comment.trim(),
+      }),
+    onSuccess: (updated) => {
+      // Update cached reviews immediately so the card reflects changes without flicker,
+      // then revalidate in the background to stay in sync with the server.
+      queryClient.setQueryData<ReviewResponse[]>(
+        ['quiz', quizId, 'reviews'],
+        (current) => current?.map((item) => (item.id === updated.id ? updated : item)),
+      );
+      void queryClient.invalidateQueries({ queryKey: ['quiz', quizId, 'reviews'] });
+      onSaved();
+    },
+  });
+
+  const trimmedNickname = nickname.trim();
+  const trimmedComment = comment.trim();
+  const canSave =
+    trimmedNickname.length > 0 &&
+    trimmedNickname.length <= MAX_NICKNAME_LENGTH &&
+    rating >= 1 &&
+    rating <= 5 &&
+    trimmedComment.length > 0 &&
+    trimmedComment.length <= MAX_REVIEW_COMMENT_LENGTH &&
+    !updateMutation.isPending;
+
+  const handleSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (canSave) updateMutation.mutate();
+  };
+
+  const nicknameId = `edit-review-nickname-${review.id}`;
+  const ratingName = `edit-review-rating-${review.id}`;
+  const commentId = `edit-review-comment-${review.id}`;
+
+  return (
+    <form className="review-edit-form" onSubmit={handleSubmit}>
+      <h4 className="review-edit-title">Edit review</h4>
+
+      <label htmlFor={nicknameId} className="review-label">
+        Nickname *
+      </label>
+      <input
+        id={nicknameId}
+        className="review-input"
+        type="text"
+        required
+        maxLength={MAX_NICKNAME_LENGTH}
+        value={nickname}
+        disabled={updateMutation.isPending}
+        onChange={(event) => setNickname(event.target.value)}
+      />
+
+      <fieldset className="review-rating" disabled={updateMutation.isPending}>
+        <legend>Rating *</legend>
+        {RATING_OPTIONS.map(({ value, label }) => (
+          <label key={value}>
+            <input
+              type="radio"
+              name={ratingName}
+              value={value}
+              checked={rating === value}
+              onChange={() => setRating(value)}
+            />
+            {value} - {label}
+          </label>
+        ))}
+      </fieldset>
+
+      <label htmlFor={commentId} className="review-label">
+        Review *
+      </label>
+      <textarea
+        id={commentId}
+        className="review-input"
+        rows={4}
+        required
+        maxLength={MAX_REVIEW_COMMENT_LENGTH}
+        value={comment}
+        disabled={updateMutation.isPending}
+        onChange={(event) => setComment(event.target.value)}
+      />
+      <p className="review-form-hint">
+        {comment.length} / {MAX_REVIEW_COMMENT_LENGTH}
+      </p>
+
+      <div className="review-edit-actions">
+        <button type="submit" className="btn-primary" disabled={!canSave}>
+          {updateMutation.isPending ? 'Saving…' : 'Save changes'}
+        </button>
+        <button
+          type="button"
+          className="btn-secondary"
+          disabled={updateMutation.isPending}
+          onClick={onCancel}
+        >
+          Cancel
+        </button>
+      </div>
+
+      {updateMutation.isError && (
+        <p role="alert" className="answer-error">
+          {updateMutation.error.message}
+        </p>
+      )}
+    </form>
   );
 }
