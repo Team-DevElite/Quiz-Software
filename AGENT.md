@@ -44,11 +44,11 @@ To maintain absolute transparency, incremental delivery, and prevent uncontrolle
   - `QuizRestController`: Handles JSON endpoints for quizzes, quiz questions, and quiz results (`/api/quizzes`, `/api/quizzes/{id}`, `/api/quizzes/{id}/questions`, `/api/quizzes/{id}/results`).
   - `CategoryRestController`: Handles JSON endpoints for categories and quizzes per category (`/api/categories`, `/api/categories/{id}`, `/api/categories/{id}/quizzes`).
   - `AnswerRestController`: Handles JSON endpoints for submitting student answers (`/api/answers`).
-  - `ReviewRestController`: Handles JSON endpoints for reading and submitting student quiz reviews (`/api/quizzes/{quizId}/reviews`).
+  - `ReviewRestController`: Handles JSON endpoints for reading, submitting, and editing student quiz reviews (`/api/quizzes/{quizId}/reviews`, `/api/quizzes/{quizId}/reviews/{reviewId}`).
 - **Service Layer (`service`)**:
   - `QuizService`, `AnswerOptionService`, `CategoryService`, `AnswerService`, and `ReviewService` encapsulate business logic, `@Transactional` boundaries, validation, and safe category-quiz detachment.
 - **DTO Layer (`web.dto`)**:
-  - Request and response DTOs (Java 21 `record`s or POJOs: `QuizDto`, `QuestionDto`, `AnswerOptionDto`, `CreateAnswerDto`, `AnswerResponseDto`, `QuestionResultDto`, `CreateReviewDto`, `ReviewResponseDto`, and documentation-only `SpringErrorResponse`) control REST JSON contracts and prevent over-posting.
+  - Request and response DTOs (Java 21 `record`s or POJOs: `QuizDto`, `QuestionDto`, `AnswerOptionDto`, `CreateAnswerDto`, `AnswerResponseDto`, `QuestionResultDto`, `CreateReviewDto`, `UpdateReviewDto`, `ReviewResponseDto`, and documentation-only `SpringErrorResponse`) control REST JSON contracts and prevent over-posting.
 - **Domain Layer (`domain`)**:
   - JPA entities: `Category`, `Quiz`, `Question`, `AnswerOption`, `Answer`, `Review`.
   - Spring Data JPA repositories: `CategoryRepository`, `QuizRepository`, `QuestionRepository`, `AnswerOptionRepository`, `AnswerRepository`, `ReviewRepository`.
@@ -166,7 +166,7 @@ classDiagram
 
 ### 3.4 Student Frontend (React + TypeScript + Vite)
 - **Centralized API Service Layer**: Place all backend HTTP calls in `frontend/src/services/` (`api.ts`, `quizService.ts`, `categoryService.ts`, `answerService.ts`, `reviewService.ts`) using `(import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080').replace(/\/$/, '')` in `api.ts` instead of hardcoding URLs inside components.
-- **Type Safety**: Keep TypeScript interfaces synchronized with backend REST JSON contracts/DTOs (`Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, `QuestionResult` in `frontend/src/types.ts`; `AnswerResponse` in `answerService.ts`; `CreateReviewRequest` and `ReviewResponse` in `reviewService.ts`).
+- **Type Safety**: Keep TypeScript interfaces synchronized with backend REST JSON contracts/DTOs (`Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, `QuestionResult` in `frontend/src/types.ts`; `AnswerResponse` in `answerService.ts`; `CreateReviewRequest`, `UpdateReviewRequest`, and `ReviewResponse` in `reviewService.ts`).
 - **Routing & UI States**: Use `react-router-dom` for SPA navigation (`/`, `/quizzes/:id`, `/quizzes/:id/results`, `/quizzes/:id/review`, `/categories`, `/categories/:id/quizzes`) with a shared navigation menu, and handle loading, network error, 404, and empty states on every page.
 - **Safe Aggregations**: Guard percentage calculations against division by zero (`totalAnswers === 0` -> `0%`).
 
@@ -203,7 +203,7 @@ classDiagram
     - `POST /api/answers` persistence, validation errors (`answerOptionId: null` -> `400`), missing option (`404`), unpublished quiz rejection (`400`/`403`), and cascade deletion when deleting a quiz/question/option.
     - `GET /api/quizzes/{id}/results` per-question `totalAnswers`, `correctAnswers`, and `wrongAnswers` counts (including `0` for unanswered questions) and `404` for missing quizzes.
     - `GET /api/categories` and `GET /api/categories/{id}` (`200` and `404`).
-    - `GET /api/quizzes/{quizId}/reviews` and `POST /api/quizzes/{quizId}/reviews` (newest-first ordering, validation errors -> `400`, missing/unpublished quiz -> `404`, and cascade deletion when deleting a quiz).
+    - `GET /api/quizzes/{quizId}/reviews`, `POST /api/quizzes/{quizId}/reviews`, and `PUT /api/quizzes/{quizId}/reviews/{reviewId}` (newest-first ordering, validation errors -> `400`, missing/unpublished quiz or mismatched quiz ownership -> `404`, preserved `createdAt` on edit, and cascade deletion when deleting a quiz).
   - Swagger/OpenAPI endpoints (`/v3/api-docs` and `/swagger-ui/index.html`) verified interactively after REST changes.
 - Before claiming any backend milestone task as done, verify test execution:
   ```bash

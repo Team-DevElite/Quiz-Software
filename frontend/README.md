@@ -36,7 +36,7 @@ npm run preview  # Preview the production build locally
 | Route | Component | Description |
 |---|---|---|
 | `/` | `QuizListPage` | Published quizzes with live search and **See Reviews**, **Results**, and **Take Quiz** links |
-| `/quizzes/:id` | `QuizDetailPage` | Quiz player (Easy → Normal → Hard), immediate answer feedback, progress bar, score summary, and student reviews (`#quiz-reviews`) |
+| `/quizzes/:id` | `QuizDetailPage` | Quiz player (Easy → Normal → Hard), immediate answer feedback, progress bar, score summary, and student reviews (`#quiz-reviews`) with inline editing |
 | `/quizzes/:id/results` | `QuizResultsPage` | Aggregate per-question answer statistics |
 | `/quizzes/:id/review` | `ReviewPage` | Submit a quiz review (nickname, 1–5 rating, written comment) |
 | `/categories` | `CategoryListPage` | Browse quiz categories |

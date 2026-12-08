@@ -137,10 +137,10 @@
 ## ♻️ Shared Student Frontend Foundation — reuse, don't rebuild (issues #45–#47 & TanStack Query migration)
 The shared routing and API infrastructure are implemented; reuse them for any remaining work:
 - **Routing**: `frontend/src/App.tsx` registers `/` → `QuizListPage`, `/quizzes/:id` → `QuizDetailPage`, `/quizzes/:id/results` → `QuizResultsPage`, `/quizzes/:id/review` → `ReviewPage`, `/categories` → `CategoryListPage`, and `/categories/:id/quizzes` → `CategoryQuizListPage`; unmatched paths render `NotFoundPage`.
-- **Navigation & Shared UI**: `Layout.tsx` provides shared Quizzes/Categories navigation; `PageStates.tsx` supplies loading/error/empty states; `QuizList.tsx` / `QuizCard.tsx` provide quiz cards with **See Reviews**, **Results**, and **Take Quiz** links; `QuestionCard.tsx` and `QuizReviews.tsx` handle per-question answering and quiz review display.
-- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers; `reviewService.ts` lists and submits quiz reviews.
-- **Data fetching and caching**: `main.tsx` provides a shared TanStack Query client, skips retries on 4xx responses, and retries transient failures once. Reads use route-specific query keys and abort signals; submissions use `useMutation` and invalidate affected query caches (`['quiz', quizId, 'results']` on answer submission, `['quiz', quizId, 'reviews']` on review submission).
-- **Types**: `types.ts` defines `Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, and `QuestionResult`. `AnswerResponse` is defined in `answerService.ts`; `CreateReviewRequest` and `ReviewResponse` are defined in `reviewService.ts`.
+- **Navigation & Shared UI**: `Layout.tsx` provides shared Quizzes/Categories navigation; `PageStates.tsx` supplies loading/error/empty states; `QuizList.tsx` / `QuizCard.tsx` provide quiz cards with **See Reviews**, **Results**, and **Take Quiz** links; `QuestionCard.tsx` and `QuizReviews.tsx` handle per-question answering and quiz review display with inline review editing.
+- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, `putJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers; `reviewService.ts` lists, submits, and updates quiz reviews.
+- **Data fetching and caching**: `main.tsx` provides a shared TanStack Query client, skips retries on 4xx responses, and retries transient failures once. Reads use route-specific query keys and abort signals; mutations use `useMutation` and update/invalidate affected query caches (`['quiz', quizId, 'results']` on answer submission, `['quiz', quizId, 'reviews']` on review submission and inline review edits).
+- **Types**: `types.ts` defines `Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, and `QuestionResult`. `AnswerResponse` is defined in `answerService.ts`; `CreateReviewRequest`, `UpdateReviewRequest`, and `ReviewResponse` are defined in `reviewService.ts`.
 - **Deployment**: Static hosting requires the Render SPA rewrite `/* → /index.html` (verified for Sprint 2 on Render).
 
 ---
@@ -176,7 +176,7 @@ The shared routing and API infrastructure are implemented; reuse them for any re
   - `#48` *(Closed, `@Prastab-Parajuli`)*: As a student, I want to review a quiz so that I can share my thoughts about the quiz with others.
   - `#49` *(Closed, `@Samir-BK`)*: As a student, I want to see the reviews of a quiz so that I can learn what others think about the quiz.
   - `#50` *(Open, `@sakibul2024`)*: As a student, I want to delete a review so that I can get rid of reviews I don’t need. *(Assigned to teammate; intentionally kept out of scope unless requested.)*
-  - `#51` *(Open, `@A2p3kt`)*: As a student, I want to edit a review so that I can change its information.
+  - `#51` *(Implemented on `develop`, `@A2p3kt`)*: As a student, I want to edit a review so that I can change its information.
 
 ---
 
@@ -192,8 +192,8 @@ The shared routing and API infrastructure are implemented; reuse them for any re
 > *Note: Issue `#50` (Delete a review) is assigned to teammate `@sakibul2024` and is intentionally excluded from this roadmap to avoid overlapping edits.*
 - [x] **Task 17.0**: Audit repository health (`./mvnw test`, frontend `lint`/`build`), fix Mermaid diagrams (`AGENT.md`, `PROJECT_SPEC.md`, `README.md`), synchronize Sprint 2/3 documentation (`AGENT.md`, `README.md`, `PROJECT_SPEC.md`, `PLAN.md`, `RELEASE_NOTES.md`, `frontend/README.md`), and prepare atomic tasks for Issue `#51`.
 - [x] **Task 17.1** *(Backend — Update Review REST Endpoint & Tests)*: Add validated update support (`UpdateReviewDto`, `ReviewRepository.findByIdAndQuizId`, `ReviewService.updateReview`, and `PUT /api/quizzes/{quizId}/reviews/{reviewId}` in `ReviewRestController`) enforcing published-quiz visibility and quiz ownership, preserving `createdAt`, with OpenAPI annotations and 5 new `MockMvc` tests in `ReviewRestControllerTests`. *(Verified with `./mvnw test`: 64 tests passed, including 18 in `ReviewRestControllerTests`.)*
-- [ ] **Task 17.2** *(Frontend — Inline Edit Review UI & Cache Invalidation)*: Add `putJson` in `frontend/src/services/api.ts` and `updateReview` in `reviewService.ts`, implement inline editing on each review card in `QuizReviews.tsx` with pre-populated nickname, 1–5 rating, and comment, validation, cancel/save controls, loading/error states, and `['quiz', quizId, 'reviews']` cache invalidation; verify with `npm run lint` and `npm run build`.
-- [ ] **Task 17.3** *(Documentation Synchronization & Final Verification)*: Update `README.md`, `PROJECT_SPEC.md`, `AGENT.md`, and `PLAN.md` to document the completed review-editing endpoint and UI, and run full backend + frontend verification.
+- [x] **Task 17.2** *(Frontend — Inline Edit Review UI & Cache Invalidation)*: Add `putJson` in `frontend/src/services/api.ts` and `updateReview` in `reviewService.ts`, implement inline editing on each review card in `QuizReviews.tsx` with pre-populated nickname, 1–5 rating, and comment, validation, cancel/save controls, loading/error states, and immediate `['quiz', quizId, 'reviews']` cache update + invalidation. *(Verified with `npm --prefix frontend run lint` and `npm --prefix frontend run build`.)*
+- [x] **Task 17.3** *(Documentation Synchronization & Final Verification)*: Update `README.md`, `PROJECT_SPEC.md`, `AGENT.md`, `frontend/README.md`, and `PLAN.md` to document `PUT /api/quizzes/{quizId}/reviews/{reviewId}` and inline review editing, and run full backend, frontend, and Mermaid/markdown verification.
 
 ---
 
