@@ -1,4 +1,4 @@
-import { getJson, postJson, putJson } from './api.ts';
+import { getJson, postJson, putJson, deleteJson } from './api.ts';
 
 /** Body of `POST /api/quizzes/:id/reviews`. */
 export interface CreateReviewRequest {
@@ -52,5 +52,16 @@ export function updateReview(
   return putJson<ReviewResponse, UpdateReviewRequest>(
     `/api/quizzes/${quizId}/reviews/${reviewId}`,
     review,
+  );
+}
+
+
+/** Deletes an existing quiz review. */
+export function deleteReview(
+  quizId: number,
+  reviewId: number,
+): Promise<void> {
+  return deleteJson(
+    `/api/quizzes/${quizId}/reviews/${reviewId}`,
   );
 }

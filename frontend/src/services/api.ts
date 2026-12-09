@@ -100,3 +100,25 @@ export function putJson<T, B>(
 ): Promise<T> {
   return sendJson<T, B>('PUT', path, body);
 }
+
+export async function deleteJson(path: string): Promise<void> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${BACKEND_URL}${path}`, {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    });
+  } catch {
+    throw new ApiError(
+      `Could not reach the Quizzer backend at ${BACKEND_URL}. Make sure it is running.`,
+    );
+  }
+
+  if (!response.ok) {
+    throw new ApiError(
+      `Server returned HTTP ${response.status} (${response.statusText || 'Error'})`,
+      response.status,
+    );
+  }
+}

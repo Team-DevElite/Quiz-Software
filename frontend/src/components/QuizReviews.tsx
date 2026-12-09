@@ -1,7 +1,9 @@
+
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  deleteReview,
   getQuizReviews,
   MAX_NICKNAME_LENGTH,
   MAX_REVIEW_COMMENT_LENGTH,
@@ -17,6 +19,18 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
   const sectionRef = useRef<HTMLElement>(null);
   const { hash } = useLocation();
   const [editingId, setEditingId] = useState<number | null>(null);
+
+  const queryClient = useQueryClient();
+
+  // Delete review mutation
+  const deleteMutation = useMutation({
+    mutationFn: (reviewId: number) => deleteReview(quizId, reviewId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: ['quiz', quizId, 'reviews'],
+      });
+    },
+  });
 
   const reviewsQuery = useQuery({
     queryKey: ['quiz', quizId, 'reviews'],
@@ -36,9 +50,11 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
   return (
     <section ref={sectionRef} id="quiz-reviews" className="quiz-reviews" aria-labelledby="quiz-reviews-title">
       <h3 id="quiz-reviews-title">Student reviews</h3>
+
       {reviewsQuery.isPending && (
         <LoadingState title="Loading Reviews..." message="Fetching student opinions." />
       )}
+
       {reviewsQuery.isError && (
         <ErrorState
           title="Failed to Load Reviews"
@@ -46,12 +62,16 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
           onRetry={() => void reviewsQuery.refetch()}
         />
       )}
+
       {reviewsQuery.isSuccess && (
         reviewsQuery.data.length === 0 ? (
           <p>No reviews yet. Be the first to share your thoughts!</p>
         ) : (
           <>
-            <p>{reviewsQuery.data.length} {reviewsQuery.data.length === 1 ? 'review' : 'reviews'} · Newest first</p>
+            <p>
+              {reviewsQuery.data.length} {reviewsQuery.data.length === 1 ? 'review' : 'reviews'} · Newest first
+            </p>
+
             <ul className="review-list">
               {reviewsQuery.data.map((review) => (
                 <li key={review.id} className="review-card">
@@ -68,6 +88,7 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
                       <>
                         <div className="review-card-header">
                           <h4>{review.nickname}</h4>
+
                           <div className="review-card-actions">
                             <button
                               type="button"
@@ -77,12 +98,32 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
                             >
                               Edit
                             </button>
+
+                            <button
+                              type="button"
+                              className="btn-secondary"
+                              disabled={deleteMutation.isPending}
+                              onClick={() => {
+                                if (window.confirm('Are you sure you want to delete this review?')) {
+                                  deleteMutation.mutate(review.id);
+                                }
+                              }}
+                              aria-label={`Delete review by ${review.nickname}`}
+                            >
+                              {deleteMutation.isPending && deleteMutation.variables === review.id
+                                ? 'Deleting...'
+                                : 'Delete'}
+                            </button>
                           </div>
                         </div>
+
                         <p>
                           Rating: <strong>{review.rating} / 5</strong> ·{' '}
-                          <time dateTime={review.createdAt}>{formatDate(review.createdAt.slice(0, 10))}</time>
+                          <time dateTime={review.createdAt}>
+                            {formatDate(review.createdAt.slice(0, 10))}
+                          </time>
                         </p>
+
                         <p className="review-comment">{review.comment}</p>
                       </>
                     )}
@@ -90,6 +131,12 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
                 </li>
               ))}
             </ul>
+
+            {deleteMutation.isError && (
+              <p role="alert" className="answer-error">
+                Failed to delete review: {deleteMutation.error.message}
+              </p>
+            )}
           </>
         )
       )}
@@ -128,13 +175,18 @@ function ReviewEditForm({
         ['quiz', quizId, 'reviews'],
         (current) => current?.map((item) => (item.id === updated.id ? updated : item)),
       );
-      void queryClient.invalidateQueries({ queryKey: ['quiz', quizId, 'reviews'] });
+
+      void queryClient.invalidateQueries({
+        queryKey: ['quiz', quizId, 'reviews'],
+      });
+
       onSaved();
     },
   });
 
   const trimmedNickname = nickname.trim();
   const trimmedComment = comment.trim();
+
   const canSave =
     trimmedNickname.length > 0 &&
     trimmedNickname.length <= MAX_NICKNAME_LENGTH &&
@@ -160,6 +212,7 @@ function ReviewEditForm({
       <label htmlFor={nicknameId} className="review-label">
         Nickname *
       </label>
+
       <input
         id={nicknameId}
         className="review-input"
@@ -173,6 +226,7 @@ function ReviewEditForm({
 
       <fieldset className="review-rating" disabled={updateMutation.isPending}>
         <legend>Rating *</legend>
+
         {RATING_OPTIONS.map(({ value, label }) => (
           <label key={value}>
             <input
@@ -190,6 +244,7 @@ function ReviewEditForm({
       <label htmlFor={commentId} className="review-label">
         Review *
       </label>
+
       <textarea
         id={commentId}
         className="review-input"
@@ -200,6 +255,7 @@ function ReviewEditForm({
         disabled={updateMutation.isPending}
         onChange={(event) => setComment(event.target.value)}
       />
+
       <p className="review-form-hint">
         {comment.length} / {MAX_REVIEW_COMMENT_LENGTH}
       </p>
@@ -208,6 +264,7 @@ function ReviewEditForm({
         <button type="submit" className="btn-primary" disabled={!canSave}>
           {updateMutation.isPending ? 'Saving…' : 'Save changes'}
         </button>
+
         <button
           type="button"
           className="btn-secondary"

@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.CrossOrigin;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -109,5 +110,18 @@ public class ReviewRestController {
             @PathVariable Long reviewId,
             @Valid @RequestBody UpdateReviewDto request) {
         return reviewService.updateReview(quizId, reviewId, request);
+    }
+
+    /** Deletes an existing review belonging to a published quiz. */
+    @DeleteMapping("/{reviewId}")
+    @Operation(summary = "Delete a quiz review",
+            description = "Deletes an existing review belonging to a published quiz.")
+    public ResponseEntity<Void> deleteReview(
+            @PathVariable Long quizId,
+            @PathVariable Long reviewId) {
+
+        reviewService.deleteReview(quizId, reviewId);
+
+        return ResponseEntity.noContent().build();
     }
 }

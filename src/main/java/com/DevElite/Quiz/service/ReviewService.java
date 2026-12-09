@@ -94,4 +94,17 @@ public class ReviewService {
                 saved.getComment(),
                 saved.getCreatedAt());
     }
+    @Transactional
+    public void deleteReview(Long quizId, Long reviewId) {
+        Quiz quiz = quizRepository.findById(quizId)
+                .filter(found -> Boolean.TRUE.equals(found.getIsPublished()))
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Quiz not found"));
+
+        Review review = reviewRepository.findByIdAndQuizId(reviewId, quiz.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Review not found"));
+
+        reviewRepository.delete(review);
+           }
 }
