@@ -49,6 +49,15 @@ export function QuizCard({ quiz, backLink }: QuizCardProps) {
         )}
 
         <div className="quiz-card-actions">
+          <Link
+            to={`${quizPath}#quiz-reviews`}
+            state={backLink}
+            className="btn-results"
+            aria-label={`See reviews for ${quiz.name}`}
+          >
+            See Reviews
+          </Link>
+
           <Link to={`${quizPath}/results`} state={backLink} className="btn-results">
             Results
           </Link>

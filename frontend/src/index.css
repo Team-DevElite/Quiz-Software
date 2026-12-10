@@ -72,3 +72,123 @@ body {
   display: flex;
   flex-direction: column;
 }
+
+/* ---- Quiz review page ---- */
+.review-form {
+  max-width: 720px;
+  margin: 1.5rem auto;
+  padding: 1.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+
+.review-form h2 {
+  margin: 0.5rem 0 1.25rem;
+  color: var(--text-h);
+}
+
+.review-label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.review-input {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 1rem;
+  padding: 0.75rem;
+  font: inherit;
+  color: var(--text-h);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  resize: vertical;
+}
+
+.review-rating {
+  margin: 0 0 1rem;
+  padding: 0;
+  border: 0;
+}
+
+.review-rating legend {
+  padding: 0;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.review-rating label {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.3rem 0;
+  cursor: pointer;
+}
+
+.review-form-hint {
+  margin: -0.5rem 0 1rem;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+/* Student review text keeps line breaks and wraps long nicknames/comments on mobile. */
+.quiz-reviews {
+  scroll-margin-top: 24px;
+  margin: 1.5rem 0;
+  padding: 1.5rem;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow-wrap: anywhere;
+}
+.review-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.review-card + .review-card {
+  border-top: 1px solid var(--border);
+  margin-top: 1rem;
+  padding-top: 1rem;
+}
+.review-card h4 { margin: 0; color: var(--text-h); }
+.review-comment { white-space: pre-wrap; }
+.review-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.review-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.btn-edit-review {
+  padding: 4px 12px;
+  font-size: 13px;
+}
+.review-edit-form {
+  margin-top: 0.25rem;
+}
+.review-edit-title {
+  margin: 0 0 0.85rem;
+  font-size: 1rem;
+  color: var(--text-h);
+}
+.review-edit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 0.25rem;
+}
+.review-edit-form .answer-error {
+  margin-top: 0.75rem;
+}

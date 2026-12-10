@@ -85,9 +85,10 @@
 
 ---
 
-## Sprint 2 Overview
+## Sprint 2 Overview (Completed — Released as `sprint2`)
 - **Deadline**: Tuesday 1.12. at 23:59
 - **Goal**: Deliver Teacher Category Management, full Student REST API with DTO validation and Swagger/OpenAPI documentation, multi-page Student Dashboard (quiz taking with feedback, results summary, category browsing), updated documentation (`Data model`, `REST API`, `Developer guide`, `Retrospectives`), and Sprint 2 production deployment & release (`sprint2`).
+- **Outcome**: Completed and published as GitHub Release `sprint2` (`18818be`; quiz player redesign merged to `main` in `c1d02ea`), with all 31 Sprint 2 issues closed.
 
 ---
 
@@ -129,19 +130,18 @@
 - [x] **Task 12.1** *(Ex 14–15, issue #45)*: Create `CategoryRestController` (`@RequestMapping("/api/categories")`, `@CrossOrigin(origins = "*")`) with `GET /api/categories` and `GET /api/categories/{id}` (`404 Not Found` if missing) + `MockMvc` tests.
 - [x] **Task 12.2** *(Ex 16, story #26)*: Add `findByCategoryIdAndIsPublishedTrue(Long categoryId)` to `QuizRepository` and implement `GET /api/categories/{id}/quizzes` returning only published quizzes of the category (`404 Not Found` if category missing) + `MockMvc` tests (`CategoryQuizzesRestTests`). *(Implemented in commit `48ee4d9`)*
 - [x] **Task 12.3** *(Ex 17, implementation and local API verification)*: Add SpringDoc OpenAPI `2.8.15`, annotate all eight REST operations with tags, summaries, success/error responses, explicit array schemas, and the documentation-only `SpringErrorResponse` schema. Preserve the Rahti Swagger link in README. Local HTTP responses and generated `/v3/api-docs` were checked against actual JSON.
-- [ ] **Task 12.3a** *(Ex 17, manual verification)*: Open `/swagger-ui/index.html` in a browser and exercise all endpoints and applicable 400/403/404 scenarios through Swagger UI. Verify the production Swagger deployment separately under Task 15.1.
+- [x] **Task 12.3a** *(Ex 17, manual verification)*: Open `/swagger-ui/index.html` in a browser and exercise all endpoints and applicable 400/403/404 scenarios through Swagger UI. *(Verified locally and in production for the `sprint2` release.)*
 
 ---
 
 ## ♻️ Shared Student Frontend Foundation — reuse, don't rebuild (issues #45–#47 & TanStack Query migration)
 The shared routing and API infrastructure are implemented; reuse them for any remaining work:
-- **Routing**: `frontend/src/App.tsx` registers `/` → `QuizListPage`, `/quizzes/:id` → `QuizDetailPage`, `/quizzes/:id/results` → `QuizResultsPage`, `/categories` → `CategoryListPage`, and `/categories/:id/quizzes` → `CategoryQuizListPage`; unmatched paths render `NotFoundPage`.
-- **Navigation**: `Layout.tsx` provides shared Quizzes/Categories navigation. Both quiz-list pages pass `onTakeQuiz` to navigate to `/quizzes/:id`; quiz cards expose Results links.
-- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers.
-- **Data fetching and caching**: `main.tsx` provides a shared TanStack Query client, skips retries on 4xx responses, and retries transient failures once. Reads use route-specific query keys and abort signals; submissions use `useMutation`. Explicit results-cache invalidation after submission remains pending in Task 13.3a.
-- **UI states**: `PageStates.tsx` supplies loading/error/empty states. Quiz detail and results pages show generic API errors with retry controls, including HTTP 404 responses; browser behavior remains to be manually verified.
-- **Types**: `types.ts` defines `Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, and `QuestionResult`. `AnswerResponse` is defined in `answerService.ts`.
-- **Deployment**: Static hosting requires the Render SPA rewrite `/* → /index.html`; production configuration remains to be verified in Task 15.1.
+- **Routing**: `frontend/src/App.tsx` registers `/` → `QuizListPage`, `/quizzes/:id` → `QuizDetailPage`, `/quizzes/:id/results` → `QuizResultsPage`, `/quizzes/:id/review` → `ReviewPage`, `/categories` → `CategoryListPage`, and `/categories/:id/quizzes` → `CategoryQuizListPage`; unmatched paths render `NotFoundPage`.
+- **Navigation & Shared UI**: `Layout.tsx` provides shared Quizzes/Categories navigation; `PageStates.tsx` supplies loading/error/empty states; `QuizList.tsx` / `QuizCard.tsx` provide quiz cards with **See Reviews**, **Results**, and **Take Quiz** links; `QuestionCard.tsx` and `QuizReviews.tsx` handle per-question answering and quiz review display with inline review editing.
+- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, `putJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers; `reviewService.ts` lists, submits, and updates quiz reviews.
+- **Data fetching and caching**: `main.tsx` provides a shared TanStack Query client, skips retries on 4xx responses, and retries transient failures once. Reads use route-specific query keys and abort signals; mutations use `useMutation` and update/invalidate affected query caches (`['quiz', quizId, 'results']` on answer submission, `['quiz', quizId, 'reviews']` on review submission and inline review edits).
+- **Types**: `types.ts` defines `Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, and `QuestionResult`. `AnswerResponse` is defined in `answerService.ts`; `CreateReviewRequest`, `UpdateReviewRequest`, and `ReviewResponse` are defined in `reviewService.ts`.
+- **Deployment**: Static hosting requires the Render SPA rewrite `/* → /index.html` (verified for Sprint 2 on Render).
 
 ---
 
@@ -152,9 +152,9 @@ The shared routing and API infrastructure are implemented; reuse them for any re
 - [x] **Task 13.3** *(Ex 20, core answer submission)*: Implement shared `postJson`, `AnswerResponse` and `submitAnswer` in `answerService.ts`, radio selection and per-question Submit buttons in `QuizDetailPage.tsx` using `useMutation`. Show inline “Correct answer!” / “Incorrect answer.” feedback and submission errors. Frontend lint/build and backend correct/incorrect submission checks passed.
 - [x] **Task 13.3a** *(remaining cache integration)*: Explicitly invalidate `['quiz', quizId, 'results']` after a successful submission (done in `QuizDetailPage.handleAnswered`).
 - [x] **Task 13.3c** *(quiz-taking UI redesign)*: Style the quiz player (`QuestionCard`, hero header, difficulty badges), lock options after submission and reveal the correct one (`AnswerResponseDto.correctAnswerOptionId`), add visible disabled-button states, a sticky progress bar and an end-of-quiz score summary, and show course/category badges, formatted date, question count and a context-aware back link (`QuizDto.category`, router state). Per-question mutations no longer block each other. Submitted answers persist per quiz in `localStorage` (`quizzer:answers:{quizId}`) so a refresh keeps answered questions locked; "Start over" / "Retake quiz" clear them. Backend tests (46), frontend lint/build, and headless-Chromium screenshots (light, dark, mobile) passed.
-- [ ] **Task 13.3b** *(manual acceptance review)*: Verify the inline feedback and disabled resubmission behavior in a browser against the exercise’s requested feedback dialog/retry behavior; implement any required acceptance differences before sign-off.
+- [x] **Task 13.3b** *(manual acceptance review)*: Verify the inline feedback and disabled resubmission behavior in a browser against the exercise’s requested feedback behavior. *(Completed with the redesigned inline quiz player in `910b3ec` / `c1d02ea`.)*
 - [x] **Task 13.4** *(Ex 21)*: Implement `QuestionResult`, `getQuizResults`, and `QuizResultsPage.tsx` at `/quizzes/:id/results`. Display total questions/submissions, per-question text/difficulty, correct/wrong/total counts, percentages guarded against zero submissions, empty states, generic API error/retry states, and back navigation. Correct desktop CSS scope while retaining responsive overrides. Frontend lint/build, CSS parsing/scope checks, and backend results checks passed.
-- [ ] **Task 13.5** *(manual frontend verification)*: Test navigation from both quiz lists, answering and opening results, invalid/missing/unpublished quiz handling, loading/error/retry/empty states, and desktop/mobile layouts in a browser. Automated lint/build and API checks do not replace this browser verification.
+- [x] **Task 13.5** *(manual frontend verification)*: Test navigation from both quiz lists, answering and opening results, invalid/missing/unpublished quiz handling, loading/error/retry/empty states, and desktop/mobile layouts in a browser. *(Verified for the `sprint2` release and `c1d02ea` quiz player redesign.)*
 
 ---
 
@@ -165,16 +165,40 @@ The shared routing and API infrastructure are implemented; reuse them for any re
 ---
 
 ## Milestone 15: Production Deployment, Developer Guide, Release & Sprint Review (Ex 24–27)
-- [ ] **Task 15.1** *(Ex 24)*: Deploy Sprint 2 backend to Rahti and frontend to Render (with SPA rewrite `/* -> /index.html`), test answering quizzes & viewing results in production, and verify live URL in `README.md`.
-- [ ] **Task 15.2** *(Ex 25, remaining guide structure)*: Restructure README’s existing local backend/frontend instructions into `## Developer guide` with `### Backend` and `### Frontend`, while preserving production links and accurate commands/configuration.
-  - [x] Audit README against source: document all entities and eight REST endpoints, frontend routes/results, SpringDoc/Swagger, PostgreSQL runtime driver, Rahti environment variables, and local H2 versus PostgreSQL. Remove the outdated missing-driver claim. The requested Developer guide heading hierarchy is not yet present.
-- [ ] **Task 15.3** *(Ex 26–27)*: Push all work to `main`, create GitHub Release tag `sprint2` titled `"Sprint 2"`, verify realistic demo data, and prepare Sprint Review presentation before Tue 1.12. 23:59.
+- [x] **Task 15.1** *(Ex 24)*: Deploy Sprint 2 backend to Rahti and frontend to Render (with SPA rewrite `/* -> /index.html`), test answering quizzes & viewing results in production, and verify live URL in `README.md`. *(Deployed and verified in `sprint2` release.)*
+- [x] **Task 15.2** *(Ex 25)*: Restructure `README.md` local backend/frontend instructions into `## Developer guide` with `### Backend` and `### Frontend`, while preserving production links and accurate commands/configuration. *(Completed alongside Sprint 3 documentation audit.)*
+- [x] **Task 15.3** *(Ex 26–27)*: Push all work to `main`, create GitHub Release tag `sprint2` titled `"Sprint 2"`, verify realistic demo data, and complete Sprint 2 Review. *(Published as GitHub Release `sprint2` from `18818be`; `main` synced through `c1d02ea`.)*
+
+---
+
+## Sprint 3 Overview (Active)
+- **GitHub Milestone**: `Sprint 3` (4 User Stories — 2 Closed, 2 Open)
+  - `#48` *(Closed, `@Prastab-Parajuli`)*: As a student, I want to review a quiz so that I can share my thoughts about the quiz with others.
+  - `#49` *(Closed, `@Samir-BK`)*: As a student, I want to see the reviews of a quiz so that I can learn what others think about the quiz.
+  - `#50` *(Open, `@sakibul2024`)*: As a student, I want to delete a review so that I can get rid of reviews I don’t need. *(Assigned to teammate; intentionally kept out of scope unless requested.)*
+  - `#51` *(Implemented on `develop`, `@A2p3kt`)*: As a student, I want to edit a review so that I can change its information.
+
+---
+
+## Milestone 16: Student Quiz Reviews — Add & View (Issues #48 & #49 — Completed)
+- [x] **Task 16.1** *(Issue #48 — `@Prastab-Parajuli`)*: Add `Review` entity/`ReviewRepository`, validated `CreateReviewDto` (nickname, rating, comment)/`ReviewResponseDto`, `ReviewService` and `ReviewRestController` (`POST /api/quizzes/{quizId}/reviews`: 201 / 400 / 404 for missing or unpublished quizzes), plus `reviewService.ts` and `ReviewPage` at `/quizzes/:id/review` (nickname, 1–5 labeled rating, review; linked from `QuizDetailPage`). Covered by `ReviewRestControllerTests`.
+- [x] **Task 16.2** *(Issue #49 — `@Samir-BK`)*: Let students read reviews on the quiz detail page through `GET /api/quizzes/{quizId}/reviews` (published-only, newest first with ID desc tie-breaker), `QuizReviews` component with loading/error/empty states, cache refresh after submission, REST regression tests, and OpenAPI/Swagger annotations.
+- [x] **Task 16.3**: Add a "See Reviews" button to shared quiz cards (`QuizCard`), linking directly to `#quiz-reviews` from both main and category quiz lists; allow card actions to wrap on narrow screens.
+- [x] **Task 16.4**: Fix See Reviews scroll positioning by waiting for question and review loading to settle before scrolling, with space above the target heading.
+
+---
+
+## Milestone 17: Student Quiz Reviews — Edit Review (Issue #51 — Assigned to `@A2p3kt`)
+> *Note: Issue `#50` (Delete a review) is assigned to teammate `@sakibul2024` and is intentionally excluded from this roadmap to avoid overlapping edits.*
+- [x] **Task 17.0**: Audit repository health (`./mvnw test`, frontend `lint`/`build`), fix Mermaid diagrams (`AGENT.md`, `PROJECT_SPEC.md`, `README.md`), synchronize Sprint 2/3 documentation (`AGENT.md`, `README.md`, `PROJECT_SPEC.md`, `PLAN.md`, `RELEASE_NOTES.md`, `frontend/README.md`), and prepare atomic tasks for Issue `#51`.
+- [x] **Task 17.1** *(Backend — Update Review REST Endpoint & Tests)*: Add validated update support (`UpdateReviewDto`, `ReviewRepository.findByIdAndQuizId`, `ReviewService.updateReview`, and `PUT /api/quizzes/{quizId}/reviews/{reviewId}` in `ReviewRestController`) enforcing published-quiz visibility and quiz ownership, preserving `createdAt`, with OpenAPI annotations and 5 new `MockMvc` tests in `ReviewRestControllerTests`. *(Verified with `./mvnw test`: 64 tests passed, including 18 in `ReviewRestControllerTests`.)*
+- [x] **Task 17.2** *(Frontend — Inline Edit Review UI & Cache Invalidation)*: Add `putJson` in `frontend/src/services/api.ts` and `updateReview` in `reviewService.ts`, implement inline editing on each review card in `QuizReviews.tsx` with pre-populated nickname, 1–5 rating, and comment, validation, cancel/save controls, loading/error states, and immediate `['quiz', quizId, 'reviews']` cache update + invalidation. *(Verified with `npm --prefix frontend run lint` and `npm --prefix frontend run build`.)*
+- [x] **Task 17.3** *(Documentation Synchronization & Final Verification)*: Update `README.md`, `PROJECT_SPEC.md`, `AGENT.md`, `frontend/README.md`, and `PLAN.md` to document `PUT /api/quizzes/{quizId}/reviews/{reviewId}` and inline review editing, and run full backend, frontend, and Mermaid/markdown verification.
+
+---
 
 ## Verified local checks
 
-- [x] Backend `./mvnw test`: 43 tests passed, zero failures/errors (latest integration verification on 1 December 2026).
-- [x] Frontend `npm run lint` and `npm run build`: passed.
-- [x] Repeat 34 REST HTTP/schema checks plus seven results scenarios against an isolated local in-memory H2 database: passed. Results cases cover unanswered questions, updated correct/wrong counts, invalid/overflow IDs, missing/unpublished quizzes, and empty quizzes.
-- [x] Verify explicit results array/error schemas in generated OpenAPI and confirm general results styles are outside the 768px mobile media query. CSS parsing and whitespace checks passed.
-
-These are local automated/source checks. Swagger UI browser testing, frontend browser acceptance testing, production deployment verification, and the Sprint 2 release remain pending above.
+- [x] Backend `./mvnw test`: **64 tests passed, zero failures/errors** (verified 8 December 2026, including 18 tests in `ReviewRestControllerTests`).
+- [x] Frontend `npm --prefix frontend run lint` and `npm --prefix frontend run build`: passed cleanly (verified 8 December 2026).
+- [x] Documentation & Mermaid audit: verified all 4 Mermaid diagrams (`AGENT.md` flowchart & classDiagram, `README.md` erDiagram, `PROJECT_SPEC.md` erDiagram) and synchronized Sprint 2/3 docs (`git diff --check` clean).

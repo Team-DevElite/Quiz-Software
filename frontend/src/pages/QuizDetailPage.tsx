@@ -5,6 +5,7 @@ import { getQuizById, getQuizQuestions } from '../services/quizService.ts';
 import type { AnswerResponse } from '../services/answerService.ts';
 import type { QuizQuestion } from '../types.ts';
 import { ErrorState, LoadingState } from '../components/PageStates.tsx';
+import { QuizReviews } from '../components/QuizReviews.tsx';
 import { QuestionCard } from '../components/QuestionCard.tsx';
 import { readBackLink, type BackLinkState } from '../utils/backLink.ts';
 import { formatDate } from '../utils/format.ts';
@@ -121,7 +122,17 @@ export function QuizDetailPage() {
           )}
           {quiz.createdAt && <span>Added {formatDate(quiz.createdAt)}</span>}
         </p>
+
+        <Link
+            to={`/quizzes/${quiz.id}/review`}
+            state={{ backTo: location.pathname, backLabel: quiz.name }}
+            className="btn-secondary"
+          >
+            Review this quiz
+        </Link>
       </header>
+
+      <QuizReviews quizId={quiz.id} pageReady={!questionsQuery.isPending} />
 
       {questionsQuery.isPending && (
         <LoadingState title="Loading Questions..." message="Fetching quiz questions." />
