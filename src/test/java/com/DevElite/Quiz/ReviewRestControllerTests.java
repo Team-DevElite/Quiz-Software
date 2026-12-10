@@ -25,6 +25,7 @@ import com.DevElite.Quiz.domain.Review;
 import com.DevElite.Quiz.domain.ReviewRepository;
 
 import jakarta.persistence.EntityManager;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -34,6 +35,7 @@ class ReviewRestControllerTests extends IsolatedDatabaseTest {
     @Autowired private QuizRepository quizRepository;
     @Autowired private ReviewRepository reviewRepository;
     @Autowired private EntityManager entityManager;
+    @Autowired private ObjectMapper objectMapper;
 
     private Quiz createQuiz(boolean published) {
         return quizRepository.save(new Quiz("Review Quiz", "Testing", "TEST101", published));
@@ -429,5 +431,82 @@ class ReviewRestControllerTests extends IsolatedDatabaseTest {
                 .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].put.responses['200']").exists())
                 .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].put.responses['400']").exists())
                 .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].put.responses['404']").exists());
+    }
+
+    @Test
+    void documentsReviewDeletionWithNoContentAndActualErrorResponses() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].delete.responses.length()").value(3))
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].delete.responses['204']").exists())
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].delete.responses['204'].content").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].delete.responses['200']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].delete.responses['400'].content['application/json'].schema['$ref']")
+                        .value("#/components/schemas/SpringErrorResponse"))
+                .andExpect(jsonPath("$.paths['/api/quizzes/{quizId}/reviews/{reviewId}'].delete.responses['404'].content['application/json'].schema['$ref']")
+                        .value("#/components/schemas/SpringErrorResponse"));
+
+        mockMvc.perform(delete("/api/quizzes/abc/reviews/1"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/api/quizzes/1/reviews/abc"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void documentsAllTwelveStudentOperationsAndValidatedReviewSchemas() throws Exception {
+        var response = mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk()).andReturn().getResponse();
+        var document = objectMapper.readTree(response.getContentAsString());
+        // Check the generated contract for all four REST controllers, including error responses.
+        String[][] operations = {
+                {"/api/quizzes", "get", "200"},
+                {"/api/quizzes/{id}", "get", "200", "400", "404"},
+                {"/api/quizzes/{id}/questions", "get", "200", "400", "404"},
+                {"/api/quizzes/{id}/results", "get", "200", "400", "404"},
+                {"/api/categories", "get", "200"},
+                {"/api/categories/{id}", "get", "200", "400", "404"},
+                {"/api/categories/{id}/quizzes", "get", "200", "400", "404"},
+                {"/api/answers", "post", "201", "400", "403", "404"},
+                {"/api/quizzes/{quizId}/reviews", "get", "200", "400", "404"},
+                {"/api/quizzes/{quizId}/reviews", "post", "201", "400", "404"},
+                {"/api/quizzes/{quizId}/reviews/{reviewId}", "put", "200", "400", "404"},
+                {"/api/quizzes/{quizId}/reviews/{reviewId}", "delete", "204", "400", "404"}
+        };
+        int operationCount = 0;
+        for (var path : document.path("paths")) {
+            for (String method : new String[] {"get", "post", "put", "delete", "patch", "head", "options", "trace"}) {
+                if (path.has(method)) operationCount++;
+            }
+        }
+        assertEquals(12, operationCount);
+        for (String[] expected : operations) {
+            var operation = document.path("paths").path(expected[0]).path(expected[1]);
+            assertFalse(operation.path("summary").asText().isBlank(), expected[0]);
+            assertTrue(operation.path("tags").size() > 0, expected[0]);
+            for (int index = 2; index < expected.length; index++) {
+                assertTrue(operation.path("responses").has(expected[index]), expected[0] + " " + expected[index]);
+            }
+        }
+        for (String[] request : new String[][] {
+                {"/api/quizzes/{quizId}/reviews", "post", "CreateReviewDto", "201"},
+                {"/api/quizzes/{quizId}/reviews/{reviewId}", "put", "UpdateReviewDto", "200"}}) {
+            var operation = document.path("paths").path(request[0]).path(request[1]);
+            assertTrue(operation.path("description").asText().contains("Fractional ratings return 400"));
+            assertTrue(operation.path("requestBody").path("required").asBoolean());
+            assertEquals("#/components/schemas/" + request[2], operation.path("requestBody")
+                    .path("content").path("application/json").path("schema").path("$ref").asText());
+            assertEquals("#/components/schemas/ReviewResponseDto", operation.path("responses").path(request[3])
+                    .path("content").path("application/json").path("schema").path("$ref").asText());
+            var schema = document.path("components").path("schemas").path(request[2]);
+            assertEquals(objectMapper.readTree("[\"comment\",\"nickname\",\"rating\"]"), schema.path("required"));
+            var properties = schema.path("properties");
+            assertEquals("integer", properties.path("rating").path("type").asText());
+            assertEquals(1, properties.path("rating").path("minimum").asInt());
+            assertEquals(5, properties.path("rating").path("maximum").asInt());
+            assertEquals(1, properties.path("nickname").path("minLength").asInt());
+            assertEquals(50, properties.path("nickname").path("maxLength").asInt());
+            assertEquals(1, properties.path("comment").path("minLength").asInt());
+            assertEquals(1000, properties.path("comment").path("maxLength").asInt());
+        }
     }
 }

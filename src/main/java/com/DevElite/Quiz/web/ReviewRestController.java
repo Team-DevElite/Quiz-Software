@@ -29,7 +29,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
-/** Student REST endpoints for listing, creating, and editing quiz reviews. */
+/** Student REST endpoints for listing, creating, editing, and deleting quiz reviews. */
 @RestController
 @RequestMapping("/api/quizzes/{quizId}/reviews")
 @CrossOrigin(origins = "*")
@@ -60,7 +60,9 @@ public class ReviewRestController {
 
     @PostMapping
     @Operation(summary = "Review a quiz",
-            description = "Saves a nickname, a 1-5 rating and a written comment for a published quiz. "
+            description = "Saves a required nonblank nickname (max 50 characters), an integer rating from 1 to 5, "
+                    + "and a required nonblank comment (max 1000 characters) for a published quiz. "
+                    + "Fractional ratings return 400; nickname and comment are trimmed before saving. "
                     + "Missing and unpublished quizzes both return 404.")
     @ApiResponses({
         @ApiResponse(responseCode = "201", description = "Review saved successfully",
@@ -92,7 +94,9 @@ public class ReviewRestController {
      */
     @PutMapping("/{reviewId}")
     @Operation(summary = "Update a quiz review",
-            description = "Updates the nickname, 1-5 rating and written comment of an existing review for a published quiz. "
+            description = "Updates the required nonblank nickname (max 50 characters), integer rating from 1 to 5, "
+                    + "and required nonblank comment (max 1000 characters) for a published quiz, preserving createdAt. "
+                    + "Fractional ratings return 400; nickname and comment are trimmed before saving. "
                     + "Missing or unpublished quizzes and missing or mismatched reviews return 404.")
     @ApiResponses({
         @ApiResponse(responseCode = "200", description = "Review updated successfully",
@@ -115,7 +119,18 @@ public class ReviewRestController {
     /** Deletes an existing review belonging to a published quiz. */
     @DeleteMapping("/{reviewId}")
     @Operation(summary = "Delete a quiz review",
-            description = "Deletes an existing review belonging to a published quiz.")
+            description = "Deletes an existing review belonging to a published quiz. Missing or unpublished quizzes "
+                    + "and missing or mismatched reviews return 404. Success returns 204 with no response body.")
+    @ApiResponses({
+        @ApiResponse(responseCode = "204", description = "Review deleted successfully; no response body",
+                content = @Content),
+        @ApiResponse(responseCode = "400", description = "Quiz ID or review ID is not a valid integer",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = SpringErrorResponse.class))),
+        @ApiResponse(responseCode = "404", description = "Quiz is missing or unpublished, or review is missing or belongs to another quiz",
+                content = @Content(mediaType = "application/json",
+                        schema = @Schema(implementation = SpringErrorResponse.class)))
+    })
     public ResponseEntity<Void> deleteReview(
             @PathVariable Long quizId,
             @PathVariable Long reviewId) {
