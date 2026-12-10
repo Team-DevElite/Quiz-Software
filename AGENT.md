@@ -44,11 +44,11 @@ To maintain absolute transparency, incremental delivery, and prevent uncontrolle
   - `QuizRestController`: Handles JSON endpoints for quizzes, quiz questions, and quiz results (`/api/quizzes`, `/api/quizzes/{id}`, `/api/quizzes/{id}/questions`, `/api/quizzes/{id}/results`).
   - `CategoryRestController`: Handles JSON endpoints for categories and quizzes per category (`/api/categories`, `/api/categories/{id}`, `/api/categories/{id}/quizzes`).
   - `AnswerRestController`: Handles JSON endpoints for submitting student answers (`/api/answers`).
-  - `ReviewRestController`: Handles JSON endpoints for reading, submitting, and editing student quiz reviews (`/api/quizzes/{quizId}/reviews`, `/api/quizzes/{quizId}/reviews/{reviewId}`).
+  - `ReviewRestController`: Handles JSON endpoints for reading, submitting, editing and deleting student quiz reviews (`/api/quizzes/{quizId}/reviews`, `/api/quizzes/{quizId}/reviews/{reviewId}`).
 - **Service Layer (`service`)**:
   - `QuizService`, `AnswerOptionService`, `CategoryService`, `AnswerService`, and `ReviewService` encapsulate business logic, `@Transactional` boundaries, validation, and safe category-quiz detachment.
 - **DTO Layer (`web.dto`)**:
-  - Request and response DTOs (Java 21 `record`s or POJOs: `QuizDto`, `QuestionDto`, `AnswerOptionDto`, `CreateAnswerDto`, `AnswerResponseDto`, `QuestionResultDto`, `CreateReviewDto`, `UpdateReviewDto`, `ReviewResponseDto`, and documentation-only `SpringErrorResponse`) control REST JSON contracts and prevent over-posting.
+  - Request and response DTOs (Java 21 `record`s or POJOs: `QuizDto`, `QuestionDto`, `AnswerOptionDto`, `CreateAnswerDto`, `AnswerResponseDto`, `QuestionResultDto`, `CreateReviewDto`, `UpdateReviewDto`, `ReviewResponseDto`, and documentation-only `SpringErrorResponse`; `ReviewRatingDeserializer` validates rating tokens) control REST JSON contracts and prevent over-posting.
 - **Domain Layer (`domain`)**:
   - JPA entities: `Category`, `Quiz`, `Question`, `AnswerOption`, `Answer`, `Review`.
   - Spring Data JPA repositories: `CategoryRepository`, `QuizRepository`, `QuestionRepository`, `AnswerOptionRepository`, `AnswerRepository`, `ReviewRepository`.
@@ -105,18 +105,19 @@ classDiagram
         +Quiz quiz
     }
     Category "0..1" o-- "*" Quiz : categorizes (no cascade delete - detach first)
-    Quiz "1" *-- "*" Question : contains (cascade ALL, orphanRemoval)
-    Question "1" *-- "*" AnswerOption : has options (cascade ALL, orphanRemoval)
+    Quiz "0..1" *-- "*" Question : contains (cascade ALL, orphanRemoval)
+    Question "0..1" *-- "*" AnswerOption : has options (cascade ALL, orphanRemoval)
     AnswerOption "1" <-- "*" Answer : selected in (DB cascade delete)
     Quiz "1" <-- "*" Review : reviewed by (DB cascade delete)
 ```
 
 - **Relationships**:
   - `Category (0..1) <---> (N) Quiz` (nullable `category_id` foreign key on `Quiz`)
-  - `Quiz (1) <---> (N) Question`
-  - `Question (1) <---> (N) AnswerOption`
+  - `Quiz (0..1) <---> (N) Question`
+  - `Question (0..1) <---> (N) AnswerOption`
   - `AnswerOption (1) <--- (N) Answer`
   - `Quiz (1) <--- (N) Review` (required `quiz_id` foreign key on `Review`)
+- **Nullable parent mappings**: `Question.quiz` and `AnswerOption.question` are nullable at JPA level; teacher creation routes assign their parent.
 - **Cascade & Detachment Rules**:
   - Deleting a `Category` must **not** cascade-delete `Quiz` entities: detach all referencing quizzes (`quiz.setCategory(null)`) inside a `@Transactional` service method before deleting the category so quizzes are preserved and H2/PostgreSQL foreign-key constraint violations are avoided.
   - Deleting a `Quiz` cascades through `Question` -> `AnswerOption` -> `Answer`, and removes associated `Review` rows via `@OnDelete(action = OnDeleteAction.CASCADE)`.
@@ -129,9 +130,11 @@ classDiagram
 
 ### 2.3 Cross-Origin Resource Sharing (CORS), Validation, Error Handling & OpenAPI
 - **CORS**: All REST controllers (`QuizRestController`, `CategoryRestController`, `AnswerRestController`, `ReviewRestController`) must declare `@CrossOrigin(origins = "*")` to permit cross-origin requests from the React/Vite student dashboard.
+- **Review ratings**: Keep `ReviewRatingDeserializer` scoped to create/update review DTO fields: only integer JSON 1–5 is accepted; fractions return 400. Do not change global JSON coercion for unrelated endpoints.
 - **Validation**: Validate `@RequestBody` DTOs with `spring-boot-starter-validation` (`@Valid`, `@NotNull`, `@NotBlank`, `@Size`, `@Min`, `@Max`).
 - **Error Handling**: Communicate REST errors with explicit HTTP status codes (`400 Bad Request`, `403 Forbidden`, `404 Not Found`) via `ResponseStatusException` (or `ResponseEntity`) and keep `server.error.include-message=always` enabled in both `application.properties` and `application-rahti.properties`.
 - **Published-Only Visibility**: Enforce published-only access on all student endpoints (`findByIsPublishedTrue()`, `findByCategoryIdAndIsPublishedTrue()`, returning `404` for unpublished quiz details/questions/results/reviews, and rejecting `POST /api/answers` with `403` when the parent quiz is unpublished).
+- **Generated review schemas**: `config.ReviewOpenApiConfiguration` corrects integer rating and nonempty-text schemas after inference; keep this documentation-only and preserve the request validators.
 - **OpenAPI / Swagger Documentation**: Document all REST controllers and endpoints using `springdoc-openapi-starter-webmvc-ui:2.8.15`: apply `@Tag` per collection (`Quizzes`, `Categories`, `Answers`, `Reviews`), `@Operation(summary, description)` on each endpoint, and `@ApiResponses`/`@ApiResponse` with unique `responseCode` values.
 
 ---
@@ -168,7 +171,7 @@ classDiagram
 - **Centralized API Service Layer**: Place all backend HTTP calls in `frontend/src/services/` (`api.ts`, `quizService.ts`, `categoryService.ts`, `answerService.ts`, `reviewService.ts`) using `(import.meta.env.VITE_BACKEND_URL || 'http://localhost:8080').replace(/\/$/, '')` in `api.ts` instead of hardcoding URLs inside components.
 - **Type Safety**: Keep TypeScript interfaces synchronized with backend REST JSON contracts/DTOs (`Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, `QuestionResult` in `frontend/src/types.ts`; `AnswerResponse` in `answerService.ts`; `CreateReviewRequest`, `UpdateReviewRequest`, and `ReviewResponse` in `reviewService.ts`).
 - **Routing & UI States**: Use `react-router-dom` for SPA navigation (`/`, `/quizzes/:id`, `/quizzes/:id/results`, `/quizzes/:id/review`, `/categories`, `/categories/:id/quizzes`) with a shared navigation menu, and handle loading, network error, 404, and empty states on every page.
-- **Safe Aggregations**: Guard percentage calculations against division by zero (`totalAnswers === 0` -> `0%`).
+- **Safe Aggregations**: Guard percentage calculations against division by zero (`totalAnswers === 0` -> `0%`). Derive review count and one-decimal average from the cached list (0 / 0.0 when empty); reuse review mutation cache updates/invalidation.
 
 ---
 
@@ -192,6 +195,8 @@ classDiagram
 ## 5. Testing & Verification Rules
 
 - Testing framework: **JUnit 5** + **Spring Boot Test** (`spring-boot-starter-test`) + **MockMvc**.
+- All database tests must extend `IsolatedDatabaseTest`: dedicated `src/test/resources/application.properties`, pinned H2 datasource, `test` profile with startup guard, child-first cleanup of startup seeds and per-test transactional rollback. Never bypass these protections or point tests at runtime databases. Seeder tests must supply their own fixtures.
+- Verify generated DELETE review documentation declares 204 with no response content and 400/404 error schemas; all four REST controllers together expose twelve method/path operations.
 - Write unit/integration tests covering:
   - Repository CRUD operations and custom queries (`@DataJpaTest` or `@SpringBootTest`).
   - Category management (`GET /categories`, `GET/POST /categories/add`, `GET /categories/delete/{id}`) and verifying deleting a category leaves associated quizzes intact (`category == null`).
@@ -203,7 +208,7 @@ classDiagram
     - `POST /api/answers` persistence, validation errors (`answerOptionId: null` -> `400`), missing option (`404`), unpublished quiz rejection (`400`/`403`), and cascade deletion when deleting a quiz/question/option.
     - `GET /api/quizzes/{id}/results` per-question `totalAnswers`, `correctAnswers`, and `wrongAnswers` counts (including `0` for unanswered questions) and `404` for missing quizzes.
     - `GET /api/categories` and `GET /api/categories/{id}` (`200` and `404`).
-    - `GET /api/quizzes/{quizId}/reviews`, `POST /api/quizzes/{quizId}/reviews`, and `PUT /api/quizzes/{quizId}/reviews/{reviewId}` (newest-first ordering, validation errors -> `400`, missing/unpublished quiz or mismatched quiz ownership -> `404`, preserved `createdAt` on edit, and cascade deletion when deleting a quiz).
+    - `GET /api/quizzes/{quizId}/reviews`, `POST /api/quizzes/{quizId}/reviews`, `PUT /api/quizzes/{quizId}/reviews/{reviewId}`, and `DELETE /api/quizzes/{quizId}/reviews/{reviewId}` (204/no body; 400 malformed IDs; 404 missing/unpublished/mismatched resources; newest-first ordering, validation errors -> `400`, missing/unpublished quiz or mismatched quiz ownership -> `404`, preserved `createdAt` on edit, and cascade deletion when deleting a quiz).
   - Swagger/OpenAPI endpoints (`/v3/api-docs` and `/swagger-ui/index.html`) verified interactively after REST changes.
 - Before claiming any backend milestone task as done, verify test execution:
   ```bash

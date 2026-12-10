@@ -138,8 +138,8 @@
 The shared routing and API infrastructure are implemented; reuse them for any remaining work:
 - **Routing**: `frontend/src/App.tsx` registers `/` → `QuizListPage`, `/quizzes/:id` → `QuizDetailPage`, `/quizzes/:id/results` → `QuizResultsPage`, `/quizzes/:id/review` → `ReviewPage`, `/categories` → `CategoryListPage`, and `/categories/:id/quizzes` → `CategoryQuizListPage`; unmatched paths render `NotFoundPage`.
 - **Navigation & Shared UI**: `Layout.tsx` provides shared Quizzes/Categories navigation; `PageStates.tsx` supplies loading/error/empty states; `QuizList.tsx` / `QuizCard.tsx` provide quiz cards with **See Reviews**, **Results**, and **Take Quiz** links; `QuestionCard.tsx` and `QuizReviews.tsx` handle per-question answering and quiz review display with inline review editing.
-- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, `putJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers; `reviewService.ts` lists, submits, and updates quiz reviews.
-- **Data fetching and caching**: `main.tsx` provides a shared TanStack Query client, skips retries on 4xx responses, and retries transient failures once. Reads use route-specific query keys and abort signals; mutations use `useMutation` and update/invalidate affected query caches (`['quiz', quizId, 'results']` on answer submission, `['quiz', quizId, 'reviews']` on review submission and inline review edits).
+- **API calls**: `api.ts` provides `BACKEND_URL`, `getJson`, `postJson`, `putJson`, `deleteJson`, and `ApiError`. `quizService.ts` provides published/category quiz lists, quiz details/questions, and results. `categoryService.ts` reads categories; `answerService.ts` submits answers; `reviewService.ts` lists, submits, updates and deletes quiz reviews.
+- **Data fetching and caching**: `main.tsx` provides a shared TanStack Query client, skips retries on 4xx responses, and retries transient failures once. Reads use route-specific query keys and abort signals; mutations use `useMutation` and update/invalidate affected query caches (`['quiz', quizId, 'results']` on answer submission, `['quiz', quizId, 'reviews']` on review submission, inline review edits and deletion).
 - **Types**: `types.ts` defines `Category`, `Quiz`, `QuizDetail`, `QuizQuestion`, `AnswerOption`, and `QuestionResult`. `AnswerResponse` is defined in `answerService.ts`; `CreateReviewRequest`, `UpdateReviewRequest`, and `ReviewResponse` are defined in `reviewService.ts`.
 - **Deployment**: Static hosting requires the Render SPA rewrite `/* → /index.html` (verified for Sprint 2 on Render).
 
@@ -172,11 +172,11 @@ The shared routing and API infrastructure are implemented; reuse them for any re
 ---
 
 ## Sprint 3 Overview (Active)
-- **GitHub Milestone**: `Sprint 3` (4 User Stories — 2 Closed, 2 Open)
-  - `#48` *(Closed, `@Prastab-Parajuli`)*: As a student, I want to review a quiz so that I can share my thoughts about the quiz with others.
-  - `#49` *(Closed, `@Samir-BK`)*: As a student, I want to see the reviews of a quiz so that I can learn what others think about the quiz.
-  - `#50` *(Open, `@sakibul2024`)*: As a student, I want to delete a review so that I can get rid of reviews I don’t need. *(Assigned to teammate; intentionally kept out of scope unless requested.)*
-  - `#51` *(Implemented on `develop`, `@A2p3kt`)*: As a student, I want to edit a review so that I can change its information.
+- **GitHub Milestone**: `Sprint 3` (all four review stories implemented in the current repository; deployment/release pending)
+  - `#48` *(Implemented, `@Prastab-Parajuli`)*: As a student, I want to review a quiz so that I can share my thoughts about the quiz with others.
+  - `#49` *(Implemented, `@Samir-BK`)*: As a student, I want to see the reviews of a quiz so that I can learn what others think about the quiz.
+  - `#50` *(Implemented, `@sakibul2024`)*: As a student, I want to delete a review so that I can get rid of reviews I don’t need.
+  - `#51` *(Implemented, `@A2p3kt`)*: As a student, I want to edit a review so that I can change its information.
 
 ---
 
@@ -189,7 +189,7 @@ The shared routing and API infrastructure are implemented; reuse them for any re
 ---
 
 ## Milestone 17: Student Quiz Reviews — Edit Review (Issue #51 — Assigned to `@A2p3kt`)
-> *Note: Issue `#50` (Delete a review) is assigned to teammate `@sakibul2024` and is intentionally excluded from this roadmap to avoid overlapping edits.*
+> Issue `#50` deletion is implemented and regression-tested; the tasks below preserve the edit implementation history.
 - [x] **Task 17.0**: Audit repository health (`./mvnw test`, frontend `lint`/`build`), fix Mermaid diagrams (`AGENT.md`, `PROJECT_SPEC.md`, `README.md`), synchronize Sprint 2/3 documentation (`AGENT.md`, `README.md`, `PROJECT_SPEC.md`, `PLAN.md`, `RELEASE_NOTES.md`, `frontend/README.md`), and prepare atomic tasks for Issue `#51`.
 - [x] **Task 17.1** *(Backend — Update Review REST Endpoint & Tests)*: Add validated update support (`UpdateReviewDto`, `ReviewRepository.findByIdAndQuizId`, `ReviewService.updateReview`, and `PUT /api/quizzes/{quizId}/reviews/{reviewId}` in `ReviewRestController`) enforcing published-quiz visibility and quiz ownership, preserving `createdAt`, with OpenAPI annotations and 5 new `MockMvc` tests in `ReviewRestControllerTests`. *(Verified with `./mvnw test`: 64 tests passed, including 18 in `ReviewRestControllerTests`.)*
 - [x] **Task 17.2** *(Frontend — Inline Edit Review UI & Cache Invalidation)*: Add `putJson` in `frontend/src/services/api.ts` and `updateReview` in `reviewService.ts`, implement inline editing on each review card in `QuizReviews.tsx` with pre-populated nickname, 1–5 rating, and comment, validation, cancel/save controls, loading/error states, and immediate `['quiz', quizId, 'reviews']` cache update + invalidation. *(Verified with `npm --prefix frontend run lint` and `npm --prefix frontend run build`.)*
@@ -197,7 +197,21 @@ The shared routing and API infrastructure are implemented; reuse them for any re
 
 ---
 
+## Sprint 3 final documentation and release preparation
+
+- [x] Review create/list/edit/delete functionality, one-decimal average/count and integer-only validation implemented (Phase 1).
+- [x] Dedicated H2 isolation, cleanup/rollback and required Exercise 9–13 coverage implemented (Phase 2).
+- [x] Developer guide testing instructions, MIT license approved for Team DevElite, twelve-operation API table and synchronized review/test documentation prepared (Phase 3).
+- [ ] Verify and perform Sprint 3 production deployment (outside Phase 3).
+- [ ] Create `sprint3` tag and publish Sprint 3 release after approval (outside Phase 3; notes are prepared only).
+
 ## Verified local checks
+
+- [x] **Sprint 3 final requirements — Phase 3 (10 December 2026)**: Developer guide testing instructions, owner-approved MIT license (2026 Team DevElite), synchronized six project documents and prepared-only Sprint 3 release notes. Verified all twelve generated student REST operations, DELETE 204/no content plus 400/404, and review request schemas using two new regression tests. `./mvnw test`: **77 passed**, zero failures/errors/skips using permanent isolated H2. All four Mermaid diagrams parsed; all 16 relative links/anchors resolved; 12 of 13 external README links responded 200, with the project board requiring manual access verification after an unauthenticated 404. `git diff --check` passed. No deployment, tag or release created.
+
+- [x] **Sprint 3 final requirements — Phase 2 (10 December 2026)**: Add dedicated H2 test properties, shared high-priority datasource/profile guards, transactional rollback and child-first cleanup across all test classes. Reorganize/strengthen the ten required Exercise 10–12 methods, explicitly fixture seeder tests, and preserve category/results/review coverage. Two plain `./mvnw test` runs passed **75/75**, without audit profiles or database overrides; a conflicting-runtime-environment isolation probe passed **1/1**. `git diff --check` passed. No production/frontend changes or later-phase work.
+
+- [x] **Sprint 3 final requirements — Phase 1 (10 December 2026)**: Derive review count and one-decimal average from the existing React Query list (including zero reviews), enforce integer JSON ratings specifically on review create/update DTOs, and add fractional-rating and review-delete regression tests. Full backend suite: **70 passed**, using explicit isolated in-memory H2 overrides and a sanitized environment. Frontend lint/build passed; six automated component-rendering checks covered empty/create/edit/delete cache states and rounding. Mutation invalidation wiring verified by code inspection; no browser interaction test performed. Later phases remain out of scope.
 
 - [x] Backend `./mvnw test`: **64 tests passed, zero failures/errors** (verified 8 December 2026, including 18 tests in `ReviewRestControllerTests`).
 - [x] Frontend `npm --prefix frontend run lint` and `npm --prefix frontend run build`: passed cleanly (verified 8 December 2026).
