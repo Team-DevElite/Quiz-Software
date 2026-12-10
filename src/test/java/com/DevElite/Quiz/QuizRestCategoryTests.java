@@ -21,7 +21,7 @@ import com.DevElite.Quiz.domain.QuizRepository;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-class QuizRestCategoryTests {
+class QuizRestCategoryTests extends IsolatedDatabaseTest {
 
     @Autowired
     private MockMvc mockMvc;

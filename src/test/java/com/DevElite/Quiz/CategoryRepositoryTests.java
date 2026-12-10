@@ -18,7 +18,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** Persistence and serialization checks for the category domain foundation. */
 @DataJpaTest
-class CategoryRepositoryTests {
+class CategoryRepositoryTests extends IsolatedDatabaseTest {
 
     @Autowired
     private CategoryRepository categoryRepository;

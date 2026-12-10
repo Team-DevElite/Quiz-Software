@@ -9,15 +9,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 import com.DevElite.Quiz.domain.*;
 import com.DevElite.Quiz.service.QuizService;
 
 /** Teacher navigation and category assignment integration coverage for Ex 6–7. */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
-class QuizCategoryManagementTests {
+class QuizCategoryManagementTests extends IsolatedDatabaseTest {
     @Autowired private MockMvc mvc;
     @Autowired private CategoryRepository categories;
     @Autowired private QuizRepository quizzes;

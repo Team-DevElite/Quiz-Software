@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.DevElite.Quiz.domain.AnswerOption;
 import com.DevElite.Quiz.domain.AnswerOptionRepository;
@@ -25,8 +24,7 @@ import com.DevElite.Quiz.domain.QuizRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
-class QuizDetailRestTests {
+class QuizDetailRestTests extends IsolatedDatabaseTest {
 
     @Autowired
     private MockMvc mockMvc;
@@ -88,7 +86,7 @@ class QuizDetailRestTests {
     }
 
     @Test
-    void questionsAreOrderedAndCorrectAnswersAreNotExposed() throws Exception {
+    void getQuestionsByQuizIdReturnsListOfQuestionsWhenQuizHasQuestions() throws Exception {
 
         Quiz quiz = quizRepository.save(
                 new Quiz("Question Order Test", "Difficulty test", "TEST103", true));
@@ -102,29 +100,67 @@ class QuizDetailRestTests {
         Question normal = questionRepository.save(
                 new Question("Normal question", "Normal", quiz));
 
-        answerOptionRepository.save(
+        AnswerOption correct = answerOptionRepository.save(
                 new AnswerOption("Correct option", true, easy));
 
-        answerOptionRepository.save(
+        AnswerOption incorrect = answerOptionRepository.save(
                 new AnswerOption("Incorrect option", false, easy));
+        AnswerOption normalOption = answerOptionRepository.save(
+                new AnswerOption("Normal option", true, normal));
+        AnswerOption hardOption = answerOptionRepository.save(
+                new AnswerOption("Hard option", false, hard));
 
         mockMvc.perform(get("/api/quizzes/" + quiz.getId() + "/questions"))
                 .andExpect(status().isOk())
+
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].id").value(easy.getId().intValue()))
+                .andExpect(jsonPath("$[1].id").value(normal.getId().intValue()))
+                .andExpect(jsonPath("$[2].id").value(hard.getId().intValue()))
 
                 // Verify difficulty ordering.
                 .andExpect(jsonPath("$[0].questionText").value("Easy question"))
                 .andExpect(jsonPath("$[1].questionText").value("Normal question"))
                 .andExpect(jsonPath("$[2].questionText").value("Hard question"))
 
+                .andExpect(jsonPath("$[0].difficulty").value("Easy"))
+                .andExpect(jsonPath("$[1].difficulty").value("Normal"))
+                .andExpect(jsonPath("$[2].difficulty").value("Hard"))
+
                 // Verify answer options are included.
                 .andExpect(jsonPath("$[0].answerOptions").isArray())
                 .andExpect(jsonPath("$[0].answerOptions.length()").value(2))
                 .andExpect(jsonPath("$[0].answerOptions[0].optionText")
                         .value("Correct option"))
+                .andExpect(jsonPath("$[0].answerOptions[0].id").value(correct.getId().intValue()))
+                .andExpect(jsonPath("$[0].answerOptions[1].id").value(incorrect.getId().intValue()))
+                .andExpect(jsonPath("$[0].answerOptions[1].optionText").value("Incorrect option"))
+                .andExpect(jsonPath("$[1].answerOptions.length()").value(1))
+                .andExpect(jsonPath("$[1].answerOptions[0].id").value(normalOption.getId().intValue()))
+                .andExpect(jsonPath("$[1].answerOptions[0].optionText").value("Normal option"))
+                .andExpect(jsonPath("$[2].answerOptions.length()").value(1))
+                .andExpect(jsonPath("$[2].answerOptions[0].id").value(hardOption.getId().intValue()))
+                .andExpect(jsonPath("$[2].answerOptions[0].optionText").value("Hard option"))
 
 
                 .andExpect(content().string(
                         not(containsString("isCorrect"))));
+    }
+
+    @Test
+    void getQuestionsByQuizIdReturnsEmptyListWhenQuizDoesNotHaveQuestions() throws Exception {
+        Quiz quiz = quizRepository.save(new Quiz("Empty quiz", "No questions", "EMPTY101", true));
+
+        mockMvc.perform(get("/api/quizzes/{id}/questions", quiz.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void getQuestionsByQuizIdReturnsErrorWhenQuizDoesNotExist() throws Exception {
+        mockMvc.perform(get("/api/quizzes/{id}/questions", 999999999L))
+                .andExpect(status().isNotFound());
     }
 
     @Test

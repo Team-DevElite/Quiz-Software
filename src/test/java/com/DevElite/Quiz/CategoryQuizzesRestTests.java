@@ -18,7 +18,7 @@ import com.DevElite.Quiz.domain.QuizRepository;
 /** MockMvc tests for GET /api/categories/{id}/quizzes (user story #26). */
 @SpringBootTest
 @AutoConfigureMockMvc
-class CategoryQuizzesRestTests {
+class CategoryQuizzesRestTests extends IsolatedDatabaseTest {
 
     @Autowired
     private MockMvc mockMvc;

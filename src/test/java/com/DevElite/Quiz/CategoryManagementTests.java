@@ -21,7 +21,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.DevElite.Quiz.domain.Category;
 import com.DevElite.Quiz.domain.CategoryRepository;
@@ -32,8 +31,7 @@ import com.DevElite.Quiz.service.CategoryService;
 /** Integration coverage for teacher category creation, validation and demo seeding. */
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
-class CategoryManagementTests {
+class CategoryManagementTests extends IsolatedDatabaseTest {
     @Autowired private MockMvc mvc;
     @Autowired private CategoryService service;
     @Autowired private CategoryRepository categories;
@@ -86,8 +84,9 @@ class CategoryManagementTests {
 
     @Test
     void seedsCategoriesIndependentlyAndDoesNotDuplicateOnRepeat() throws Exception {
-        // Other integration tests may leave categorized quizzes in the shared context.
-        // This test rolls back, including these temporary detachments.
+        // Supply an existing quiz explicitly; this test must not rely on startup seeds.
+        quizzes.save(new Quiz("Existing quiz", "Keep while seeding categories", "SEED101", true));
+        // Detach references before deleting categories, respecting the foreign key.
         quizzes.findAll().forEach(quiz -> {
             quiz.setCategory(null);
             quizzes.save(quiz);

@@ -2,6 +2,10 @@
 package com.DevElite.Quiz;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.persistence.EntityManager;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -12,7 +16,6 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.DevElite.Quiz.domain.AnswerOption;
 import com.DevElite.Quiz.domain.AnswerOptionRepository;
@@ -24,11 +27,16 @@ import com.DevElite.Quiz.domain.QuizRepository;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Transactional
-class AnswerRestControllerTests {
+class AnswerRestControllerTests extends IsolatedDatabaseTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private EntityManager entityManager;
 
     @Autowired
     private QuizRepository quizRepository;
@@ -56,11 +64,11 @@ class AnswerRestControllerTests {
     }
 
     @Test
-    void submitsCorrectAnswer() throws Exception {
+    void createAnswerSavesAnswerForPublishedQuiz() throws Exception {
 
         AnswerOption option = createAnswerOption(true, true);
 
-        mockMvc.perform(post("/api/answers")
+        var response = mockMvc.perform(post("/api/answers")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"answerOptionId\":" + option.getId() + "}"))
                 .andExpect(status().isCreated())
@@ -71,9 +79,17 @@ class AnswerRestControllerTests {
                         .value(option.getQuestion().getId().intValue()))
                 .andExpect(jsonPath("$.isCorrect").value(true))
                 .andExpect(jsonPath("$.correctAnswerOptionId")
-                        .value(option.getId().intValue()));
+                        .value(option.getId().intValue()))
+                .andReturn().getResponse();
 
+        Long savedId = objectMapper.readTree(response.getContentAsString()).get("id").longValue();
+        entityManager.flush();
+        entityManager.clear();
         assertEquals(1L, answerRepository.count());
+        var saved = answerRepository.findById(savedId).orElseThrow();
+        assertEquals(option.getId(), saved.getAnswerOption().getId());
+        assertEquals(option.getQuestion().getId(), saved.getAnswerOption().getQuestion().getId());
+        assertNotNull(saved.getAnsweredAt());
     }
 
     @Test
@@ -119,18 +135,20 @@ class AnswerRestControllerTests {
     }
 
     @Test
-    void missingAnswerOptionIdReturnsBadRequest() throws Exception {
+    void createAnswerDoesNotSaveAnswerWithoutAnswerOption() throws Exception {
 
-        mockMvc.perform(post("/api/answers")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"answerOptionId\":null}"))
-                .andExpect(status().isBadRequest());
+        for (String body : new String[] {"{}", "{\"answerOptionId\":null}"}) {
+            mockMvc.perform(post("/api/answers")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body))
+                    .andExpect(status().isBadRequest());
+        }
 
         assertEquals(0L, answerRepository.count());
     }
 
     @Test
-    void nonexistentAnswerOptionReturnsNotFound() throws Exception {
+    void createAnswerDoesNotSaveAnswerForNonExistingAnswerOption() throws Exception {
 
         mockMvc.perform(post("/api/answers")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -141,7 +159,7 @@ class AnswerRestControllerTests {
     }
 
     @Test
-    void unpublishedQuizRejectsAnswerSubmission() throws Exception {
+    void createAnswerDoesNotSaveAnswerForNonPublishedQuiz() throws Exception {
 
         AnswerOption option = createAnswerOption(false, true);
 

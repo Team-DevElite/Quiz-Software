@@ -30,6 +30,8 @@ import com.DevElite.Quiz.domain.Quiz;
 import com.DevElite.Quiz.domain.QuizRepository;
 import com.DevElite.Quiz.service.QuizService;
 
+import jakarta.persistence.EntityManager;
+
 /**
  * Integration test suite for Quizzer backend application.
  * 
@@ -42,7 +44,10 @@ import com.DevElite.Quiz.service.QuizService;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
-class QuizApplicationTests {
+class QuizApplicationTests extends IsolatedDatabaseTest {
+
+	@Autowired
+	private EntityManager entityManager;
 
 	private final QuizService quizService;
 	private final QuizRepository quizRepository;
@@ -199,6 +204,10 @@ class QuizApplicationTests {
 				.andExpect(view().name("edit-quiz"))
 				.andExpect(model().attributeExists("quiz"));
 
+		// Thymeleaf may auto-grow a null category for form binding. A separate POST
+		// must not reuse that managed view model through the test's shared transaction.
+		entityManager.clear();
+
 		// 3. Verify POST /quizzes/edit/{id} updates values
 		mockMvc.perform(post("/quizzes/edit/" + quizId)
 				.param("name", "Advanced DevOps")
@@ -209,6 +218,8 @@ class QuizApplicationTests {
 				.andExpect(redirectedUrl("/quizzes"));
 
 		// 4. Verify database reflects changes
+		entityManager.flush();
+		entityManager.clear();
 		Quiz updated = quizService.getQuizById(quizId).orElseThrow();
 		assertEquals("Advanced DevOps", updated.getName());
 		assertEquals("DO202", updated.getCourseCode());
@@ -354,54 +365,55 @@ class QuizApplicationTests {
 		assertEquals(0, answerOptionRepository.findByQuestionId(questionId).size());
 	}
 
-	/**
-	 * Tests QuizRestController endpoints for User Story 11 and Exercise 20:
-	 * - GET /api/quizzes returns only published quizzes with HTTP 200 OK and application/json.
-	 * - Excludes unpublished draft quizzes.
-	 * - Verifies CORS headers (Access-Control-Allow-Origin: *).
-	 * - Verifies JSON serialization does not cycle indefinitely.
-	 * - POST /api/quizzes creates a quiz via REST with HTTP 201 Created (commented out for now).
-	 */
+	/** An empty database produces an empty student quiz list. */
 	@Test
-	void testQuizRestControllerEndpoints() throws Exception {
-		// 1. Create a published quiz with child question and answer option
-		Quiz publishedQuiz = new Quiz("Published Microservices", "Spring Cloud architecture", "MS101", true);
-		Question question = new Question("What is service discovery?", "Easy", publishedQuiz);
-		publishedQuiz.addQuestion(question);
-		AnswerOption option = new AnswerOption("Locating microservices dynamically", true, question);
-		question.addAnswerOption(option);
-		quizRepository.save(publishedQuiz);
+	void getAllQuizzesReturnsEmptyListWhenNoQuizzesExist() throws Exception {
+		assertEquals(0L, quizRepository.count());
 
-		// 2. Create an unpublished (draft) quiz
-		Quiz draftQuiz = quizRepository.save(new Quiz("Draft Quiz", "Work in progress", "DR101", false));
+		mockMvc.perform(get("/api/quizzes"))
+				.andExpect(status().isOk())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+				.andExpect(jsonPath("$").isArray())
+				.andExpect(jsonPath("$.length()").value(0));
+	}
 
-		// 3. Test GET /api/quizzes with Origin header for CORS
-		mockMvc.perform(get("/api/quizzes")
-				.header("Origin", "http://localhost:5173"))
+	/** Published quizzes serialize safely even when they have child entities. */
+	@Test
+	void getAllQuizzesReturnsListOfQuizzesWhenPublishedQuizzesExist() throws Exception {
+		Quiz first = new Quiz("Published Microservices", "Spring Cloud architecture", "MS101", true);
+		Question question = new Question("What is service discovery?", "Easy", first);
+		first.addQuestion(question);
+		question.addAnswerOption(new AnswerOption("Locating microservices dynamically", true, question));
+		quizRepository.save(first);
+		Quiz second = quizRepository.save(new Quiz("Published Java", "Core Java", "JAVA101", true));
+
+		mockMvc.perform(get("/api/quizzes").header("Origin", "http://localhost:5173"))
 				.andExpect(status().isOk())
 				.andExpect(header().string("Access-Control-Allow-Origin", "*"))
 				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
-				.andExpect(jsonPath("$[?(@.name == 'Published Microservices')].isPublished").value(true))
+				.andExpect(jsonPath("$.length()").value(2))
+				.andExpect(jsonPath("$[?(@.id == " + first.getId() + ")].name").value(first.getName()))
+				.andExpect(jsonPath("$[?(@.id == " + first.getId() + ")].description").value(first.getDescription()))
+				.andExpect(jsonPath("$[?(@.id == " + first.getId() + ")].courseCode").value(first.getCourseCode()))
+				.andExpect(jsonPath("$[?(@.id == " + first.getId() + ")].isPublished").value(true))
+				.andExpect(jsonPath("$[?(@.id == " + second.getId() + ")].name").value(second.getName()))
+				.andExpect(jsonPath("$[?(@.id == " + second.getId() + ")].isPublished").value(true));
+	}
+
+	/** Draft quizzes must never appear in the student quiz list. */
+	@Test
+	void getAllQuizzesDoesNotReturnUnpublishedQuizzes() throws Exception {
+		Quiz published = quizRepository.save(new Quiz("Published Quiz", "Visible", "PUB101", true));
+		Quiz draft = quizRepository.save(new Quiz("Draft Quiz", "Work in progress", "DR101", false));
+
+		mockMvc.perform(get("/api/quizzes"))
+				.andExpect(status().isOk())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+				.andExpect(jsonPath("$.length()").value(1))
+				.andExpect(jsonPath("$[0].id").value(published.getId().intValue()))
+				.andExpect(jsonPath("$[0].name").value(published.getName()))
+				.andExpect(jsonPath("$[0].isPublished").value(true))
+				.andExpect(jsonPath("$[?(@.id == " + draft.getId() + ")]").doesNotExist())
 				.andExpect(jsonPath("$[?(@.name == 'Draft Quiz')]").doesNotExist());
-
-		// 4. Test POST /api/quizzes (commented out for now)
-		/*
-		String quizJson = """
-				{
-					"name": "Cloud Deployment",
-					"courseCode": "CD101",
-					"description": "Docker and Kubernetes CI/CD",
-					"isPublished": true
-				}
-				""";
-
-		mockMvc.perform(post("/api/quizzes")
-				.contentType(MediaType.APPLICATION_JSON)
-				.content(quizJson))
-				.andExpect(status().isCreated())
-				.andExpect(jsonPath("$.id").exists())
-				.andExpect(jsonPath("$.name").value("Cloud Deployment"))
-				.andExpect(jsonPath("$.courseCode").value("CD101"));
-		*/
 	}
 }
