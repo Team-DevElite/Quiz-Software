@@ -37,6 +37,13 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
     queryFn: ({ signal }) => getQuizReviews(quizId, signal),
   });
 
+  // Derive the summary from the same cache as the cards so mutations refresh both.
+  const reviews = reviewsQuery.data ?? [];
+  const reviewCount = reviews.length;
+  const averageRating = reviewCount === 0
+    ? 0
+    : reviews.reduce((total, review) => total + review.rating, 0) / reviewCount;
+
   // Wait for the final page height so the browser does not clamp the anchor scroll
   // while question/review placeholders are still being replaced.
   useEffect(() => {
@@ -64,16 +71,19 @@ export function QuizReviews({ quizId, pageReady }: { quizId: number; pageReady: 
       )}
 
       {reviewsQuery.isSuccess && (
-        reviewsQuery.data.length === 0 ? (
+        <p aria-live="polite">
+          {reviewCount} {reviewCount === 1 ? 'review' : 'reviews'} · Average rating: {averageRating.toFixed(1)} / 5
+          {reviewCount > 0 && ' · Newest first'}
+        </p>
+      )}
+
+      {reviewsQuery.isSuccess && (
+        reviewCount === 0 ? (
           <p>No reviews yet. Be the first to share your thoughts!</p>
         ) : (
           <>
-            <p>
-              {reviewsQuery.data.length} {reviewsQuery.data.length === 1 ? 'review' : 'reviews'} · Newest first
-            </p>
-
             <ul className="review-list">
-              {reviewsQuery.data.map((review) => (
+              {reviews.map((review) => (
                 <li key={review.id} className="review-card">
                   <article>
                     {editingId === review.id ? (

@@ -1,5 +1,7 @@
 package com.DevElite.Quiz.web.dto;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -13,6 +15,7 @@ public record CreateReviewDto(
         String nickname,
 
         @NotNull(message = "rating is required")
+        @JsonDeserialize(using = ReviewRatingDeserializer.class)
         @Min(value = 1, message = "rating must be between 1 and 5")
         @Max(value = 5, message = "rating must be between 1 and 5")
         Integer rating,

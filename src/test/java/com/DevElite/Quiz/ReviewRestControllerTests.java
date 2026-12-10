@@ -1,11 +1,15 @@
 package com.DevElite.Quiz;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import java.time.LocalDateTime;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import org.junit.jupiter.api.Test;
@@ -141,8 +145,118 @@ class ReviewRestControllerTests extends IsolatedDatabaseTest {
         postReview(quiz.getId(), "{\"nickname\":\"quizlover9000\",\"rating\":0,\"comment\":\"Bad\"}", 400);
         postReview(quiz.getId(), "{\"nickname\":\"quizlover9000\",\"rating\":6,\"comment\":\"Bad\"}", 400);
         postReview(quiz.getId(), "{\"nickname\":\"quizlover9000\",\"comment\":\"No rating\"}", 400);
+        postReview(quiz.getId(), "{\"nickname\":\"quizlover9000\",\"rating\":null,\"comment\":\"Null rating\"}", 400);
 
         assertEquals(0L, reviewRepository.count());
+    }
+
+    @Test
+    void creatingReviewWithFractionalRatingReturnsBadRequestWithoutSaving() throws Exception {
+        Quiz quiz = createQuiz(true);
+        long originalCount = reviewRepository.count();
+
+        for (String rating : new String[] {"4.7", "1.5", "5.9", "1.0"}) {
+            postReview(quiz.getId(),
+                    "{\"nickname\":\"Student\",\"rating\":" + rating + ",\"comment\":\"Review\"}", 400);
+        }
+
+        entityManager.flush();
+        entityManager.clear();
+        assertEquals(originalCount, reviewRepository.count());
+    }
+
+    @Test
+    void updatingReviewWithFractionalRatingReturnsBadRequestWithoutChangingReview() throws Exception {
+        Quiz quiz = createQuiz(true);
+        Review review = reviewRepository.save(new Review(quiz, "Original", 3, "Original comment"));
+        entityManager.flush();
+        entityManager.clear();
+        LocalDateTime createdAt = reviewRepository.findById(review.getId()).orElseThrow().getCreatedAt();
+        long originalCount = reviewRepository.count();
+
+        for (String rating : new String[] {"4.7", "1.5", "5.9", "1.0"}) {
+            putReview(quiz.getId(), review.getId(),
+                    "{\"nickname\":\"Changed\",\"rating\":" + rating + ",\"comment\":\"Changed comment\"}", 400);
+        }
+
+        entityManager.flush();
+        entityManager.clear();
+        Review unchanged = reviewRepository.findById(review.getId()).orElseThrow();
+        assertEquals(originalCount, reviewRepository.count());
+        assertEquals("Original", unchanged.getNickname());
+        assertEquals(3, unchanged.getRating());
+        assertEquals("Original comment", unchanged.getComment());
+        assertEquals(createdAt, unchanged.getCreatedAt());
+    }
+
+    @Test
+    void deletingExistingReviewReturnsNoContentAndRemovesItFromDatabase() throws Exception {
+        Quiz quiz = createQuiz(true);
+        Review review = reviewRepository.save(new Review(quiz, "Student", 3, "Delete me"));
+        Review remaining = reviewRepository.save(new Review(quiz, "Other student", 5, "Keep me"));
+        long originalCount = reviewRepository.count();
+        entityManager.flush();
+        entityManager.clear();
+
+        mockMvc.perform(delete("/api/quizzes/{quizId}/reviews/{reviewId}", quiz.getId(), review.getId()))
+                .andExpect(status().isNoContent())
+                .andExpect(content().string(""));
+
+        entityManager.flush();
+        entityManager.clear();
+        assertFalse(reviewRepository.existsById(review.getId()));
+        assertTrue(reviewRepository.existsById(remaining.getId()));
+        assertEquals(originalCount - 1, reviewRepository.count());
+        mockMvc.perform(get("/api/quizzes/{quizId}/reviews", quiz.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(remaining.getId().intValue()));
+    }
+
+    @Test
+    void deletingNonexistentReviewReturnsNotFoundWithoutDeletingOtherReviews() throws Exception {
+        Quiz quiz = createQuiz(true);
+        Review review = reviewRepository.save(new Review(quiz, "Student", 4, "Keep me"));
+        long originalCount = reviewRepository.count();
+
+        mockMvc.perform(delete("/api/quizzes/{quizId}/reviews/{reviewId}", quiz.getId(), 999999L))
+                .andExpect(status().isNotFound());
+
+        entityManager.flush();
+        entityManager.clear();
+        assertTrue(reviewRepository.existsById(review.getId()));
+        assertEquals(originalCount, reviewRepository.count());
+    }
+
+    @Test
+    void deletingReviewBelongingToAnotherQuizReturnsNotFoundWithoutDeletingIt() throws Exception {
+        Quiz requestedQuiz = createQuiz(true);
+        Quiz owningQuiz = createQuiz(true);
+        Review review = reviewRepository.save(new Review(owningQuiz, "Student", 4, "Keep me"));
+        long originalCount = reviewRepository.count();
+
+        mockMvc.perform(delete("/api/quizzes/{quizId}/reviews/{reviewId}", requestedQuiz.getId(), review.getId()))
+                .andExpect(status().isNotFound());
+
+        entityManager.flush();
+        entityManager.clear();
+        assertTrue(reviewRepository.existsById(review.getId()));
+        assertEquals(originalCount, reviewRepository.count());
+    }
+
+    @Test
+    void deletingReviewForUnpublishedQuizReturnsNotFoundWithoutDeletingIt() throws Exception {
+        Quiz draft = createQuiz(false);
+        Review review = reviewRepository.save(new Review(draft, "Student", 4, "Keep me"));
+        long originalCount = reviewRepository.count();
+
+        mockMvc.perform(delete("/api/quizzes/{quizId}/reviews/{reviewId}", draft.getId(), review.getId()))
+                .andExpect(status().isNotFound());
+
+        entityManager.flush();
+        entityManager.clear();
+        assertTrue(reviewRepository.existsById(review.getId()));
+        assertEquals(originalCount, reviewRepository.count());
     }
 
     @Test
@@ -249,6 +363,7 @@ class ReviewRestControllerTests extends IsolatedDatabaseTest {
         putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"rating\":0,\"comment\":\"Good\"}", 400);
         putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"rating\":6,\"comment\":\"Good\"}", 400);
         putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"comment\":\"Good\"}", 400);
+        putReview(quiz.getId(), review.getId(), "{\"nickname\":\"Valid\",\"rating\":null,\"comment\":\"Good\"}", 400);
         putReview(quiz.getId(), review.getId(), "{\"nickname\":\"   \",\"rating\":3,\"comment\":\"Good\"}", 400);
         putReview(quiz.getId(), review.getId(), "{\"rating\":3,\"comment\":\"Good\"}", 400);
         putReview(quiz.getId(), review.getId(),
